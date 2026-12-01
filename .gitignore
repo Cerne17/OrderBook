@@ -5,3 +5,4 @@ build/
 simulador_mercado
 *.d
 *.zip
+tests/
