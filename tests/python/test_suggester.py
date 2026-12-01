@@ -23,6 +23,24 @@ class SuggestOrdersTest(unittest.TestCase):
         agents = [agent(2), agent(4)]
         self.assertEqual(suggest_orders(CONTEXT, agents), suggest_orders(CONTEXT, agents))
 
+    def test_seed_is_optional_and_reproducible(self):
+        agents = [agent(i) for i in range(0, 20, 2)]
+        self.assertEqual(suggest_orders(CONTEXT, agents, 42), suggest_orders(CONTEXT, agents, 42))
+        self.assertEqual(suggest_orders(CONTEXT, agents, None), suggest_orders(CONTEXT, agents))
+
+    def test_seed_changes_orders(self):
+        agents = [agent(i, lot=100, cash=10 ** 9, shares=1000) for i in range(0, 40, 2)]
+        variants = {tuple(map(str, suggest_orders(CONTEXT, agents, seed))) for seed in range(10)}
+        self.assertGreater(len(variants), 1)
+
+    def test_seed_validation(self):
+        for bad in ("1", 1.5, True):
+            with self.assertRaises(TypeError):
+                suggest_orders(CONTEXT, [agent()], bad)
+        with self.assertRaises(ValueError):
+            suggest_orders(CONTEXT, [agent()], INT64_MAX + 1)
+        self.assertEqual(len(suggest_orders(CONTEXT, [agent()], -1)), 1)
+
     def test_only_agents_acting_this_round(self):
         orders = suggest_orders(CONTEXT, [agent(2), agent(3)])
         self.assertEqual([o["agent_id"] for o in orders], [2])

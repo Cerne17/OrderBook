@@ -2,8 +2,8 @@
 Relatório final da simulação.
 
 O C++ envia os negócios executados e a carteira final de cada participante; o
-relatório avalia cada carteira a mercado, pelo preço do último negócio, e
-calcula o lucro ou prejuízo (PnL) em relação ao patrimônio inicial.
+relatório avalia cada carteira a mercado, pelo último preço, e calcula a variação
+do patrimônio em relação ao patrimônio inicial, além do volume e do VWAP.
 
 Classes:
 - TradeRecord: negócio executado.
@@ -14,6 +14,7 @@ Classes:
 """
 
 from dataclasses import dataclass
+from typing import Optional
 
 from .validation import INT64_MAX, INT64_MIN, FieldReader, require_list, require_unique
 
@@ -109,13 +110,13 @@ class ParticipantResult:
 
     participant_id: int
     equity_minor: int
-    pnl_minor: int
+    change_minor: int
 
     def to_dict(self) -> dict:
         return {
             "participant_id": self.participant_id,
             "equity_minor": self.equity_minor,
-            "pnl_minor": self.pnl_minor,
+            "change_minor": self.change_minor,
         }
 
 
@@ -123,15 +124,15 @@ class ParticipantResult:
 class Report:
     """Relatório consolidado da simulação."""
 
-    total_qty: int
-    last_price_minor: int
-    results: tuple[ParticipantResult, ...]
+    volume: int
+    vwap_minor: Optional[int]
+    participants: tuple[ParticipantResult, ...]
 
     def to_dict(self) -> dict:
         return {
-            "total_qty": self.total_qty,
-            "last_price_minor": self.last_price_minor,
-            "results": [result.to_dict() for result in self.results],
+            "volume": self.volume,
+            "vwap_minor": self.vwap_minor,
+            "participants": [participant.to_dict() for participant in self.participants],
         }
 
 
@@ -146,29 +147,33 @@ class ReportCalculator:
     """Monta o relatório final a partir dos negócios e das carteiras."""
 
     @staticmethod
-    def build(trades: list[TradeRecord], portfolios: list[PortfolioView]) -> Report:
+    def build(trades: list[TradeRecord], portfolios: list[PortfolioView],
+              last_price_minor: Optional[int] = None) -> Report:
         """
         Calcula o relatório.
         Args:
-            trades: negócios executados; o de maior `trade_id` define o preço de avaliação.
+            trades: negócios executados (pode ser vazio).
             portfolios: carteira final de cada participante.
+            last_price_minor: preço de avaliação das carteiras. Se None, usa o preço do negócio
+                de maior `trade_id`; sem negócios, usa 0.
         Returns:
-            Report: quantidade total negociada, preço de avaliação e resultado por participante,
-                na mesma ordem de `portfolios`.
+            Report: volume negociado, VWAP (preço médio ponderado por quantidade, arredondado
+                para baixo; None sem negócios) e resultado por participante, na mesma ordem
+                de `portfolios`.
         Raises:
-            ValueError: se não houver negócios (não há preço para avaliar as carteiras) ou se
-                total_qty, equity_minor ou pnl_minor saírem da faixa de int64.
+            ValueError: se volume, equity_minor ou change_minor saírem da faixa de int64.
         """
-        if not trades:
-            raise ValueError("sem negócios: não há preço de mercado para avaliar as carteiras")
-        last_price = max(trades, key=lambda trade: trade.trade_id).price_minor
-        results = []
+        volume = _check_int64(sum(trade.qty for trade in trades), "volume")
+        vwap = sum(trade.notional for trade in trades) // volume if trades else None
+        if last_price_minor is not None:
+            mark_price = last_price_minor
+        elif trades:
+            mark_price = max(trades, key=lambda trade: trade.trade_id).price_minor
+        else:
+            mark_price = 0
+        participants = []
         for view in portfolios:
-            equity = _check_int64(view.equity_at(last_price), f"equity_minor[{view.participant_id}]")
-            pnl = _check_int64(equity - view.initial_equity_minor, f"pnl_minor[{view.participant_id}]")
-            results.append(ParticipantResult(view.participant_id, equity, pnl))
-        return Report(
-            total_qty=_check_int64(sum(trade.qty for trade in trades), "total_qty"),
-            last_price_minor=last_price,
-            results=tuple(results),
-        )
+            equity = _check_int64(view.equity_at(mark_price), f"equity_minor[{view.participant_id}]")
+            change = _check_int64(equity - view.initial_equity_minor, f"change_minor[{view.participant_id}]")
+            participants.append(ParticipantResult(view.participant_id, equity, change))
+        return Report(volume=volume, vwap_minor=vwap, participants=tuple(participants))

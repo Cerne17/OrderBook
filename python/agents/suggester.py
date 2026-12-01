@@ -3,7 +3,7 @@ Sugestão de ordens pelos agentes.
 
 A cada rodada, cada agente cujo intervalo coincide com a rodada decide se compra
 ou vende, quanto e a que preço, de acordo com o seu perfil. O sorteio usa uma
-semente derivada da rodada e do agente, então a mesma entrada gera sempre as
+semente derivada da rodada, do agente e da semente informada (se houver), então a mesma entrada gera sempre as
 mesmas ordens.
 
 Constantes:
@@ -26,12 +26,14 @@ class OrderSuggester:
     """Decide as ordens dos agentes em uma rodada."""
 
     @classmethod
-    def suggest_all(cls, context: MarketContext, views: list[AgentView]) -> list[Suggestion]:
+    def suggest_all(cls, context: MarketContext, views: list[AgentView],
+                    seed: Optional[int] = None) -> list[Suggestion]:
         """
         Sugere ordens para todos os agentes que atuam na rodada.
         Args:
             context: estado do mercado no início da rodada.
             views: visão de cada agente (perfil, caixa e ações livres).
+            seed: semente da rodada; com None, o sorteio depende só de rodada e agente.
         Returns:
             list[Suggestion]: uma ordem por agente que atua e pode operar, na ordem de `views`.
         Raises:
@@ -39,25 +41,28 @@ class OrderSuggester:
         """
         suggestions = []
         for view in views:
-            suggestion = cls.suggest_one(context, view)
+            suggestion = cls.suggest_one(context, view, seed)
             if suggestion is not None:
                 suggestions.append(suggestion)
         return suggestions
 
     @classmethod
-    def suggest_one(cls, context: MarketContext, view: AgentView) -> Optional[Suggestion]:
+    def suggest_one(cls, context: MarketContext, view: AgentView,
+                    seed: Optional[int] = None) -> Optional[Suggestion]:
         """
         Sugere a ordem de um agente.
         Args:
             context: estado do mercado no início da rodada.
             view: visão do agente.
+            seed: semente da rodada; mesma semente, mesmas ordens.
         Returns:
             Suggestion | None: None se o agente não atua nesta rodada ou não tem saldo
                 nem ações para operar em nenhum dos lados.
         """
         if not view.acts_on(context.round):
             return None
-        rng = random.Random(f"{context.round}:{view.agent_id}")
+        key = f"{context.round}:{view.agent_id}" if seed is None else f"{seed}:{context.round}:{view.agent_id}"
+        rng = random.Random(key)
         preferred = Side.BUY if rng.randrange(BPS_DENOMINATOR) < view.profile.buy_bias_bps else Side.SELL
         other = Side.SELL if preferred == Side.BUY else Side.BUY
         offset_bps = rng.randint(0, view.profile.price_margin_bps)

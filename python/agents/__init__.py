@@ -19,6 +19,7 @@ Funções de entrada:
 """
 
 import random
+from typing import Optional
 
 from .profile import Profile
 from .validation import FieldReader, Side
@@ -53,41 +54,50 @@ def generate_profile(style: str, overrides: dict, seed: int) -> dict:
     # customização do agente gerado com base no dicionario recebido
     return profile.with_overrides(overrides).to_dict()
 
-def suggest_orders(context: dict, agents: list) -> list:
+def suggest_orders(context: dict, agents: list, seed: Optional[int] = None) -> list:
     """
     Sugere as ordens dos agentes em uma rodada.
     Args:
         context: estado do mercado (chaves de `MarketContext`).
         agents: lista de dicts com `agent_id`, `profile`, `cash_free_minor` e `shares_free`.
+        seed: semente da rodada (opcional); mesma entrada e mesma semente geram as mesmas ordens.
     Returns:
         list[dict]: ordens com `agent_id`, `side`, `qty` e `price_minor`; agentes que não
             atuam na rodada ou não conseguem operar não geram ordem.
     Raises:
-        TypeError: se algum campo tiver tipo errado.
+        TypeError: se algum campo tiver tipo errado (inclui `seed` que não seja int nem None).
         ValueError: se faltar chave, algum valor for inválido ou houver `agent_id` repetido.
     """
+    if seed is not None:
+        FieldReader.require_int(seed, "seed")
     market = MarketContext.from_dict(context)
     views = AgentView.parse_list(agents)
-    return [suggestion.to_dict() for suggestion in OrderSuggester.suggest_all(market, views)]
+    return [suggestion.to_dict() for suggestion in OrderSuggester.suggest_all(market, views, seed)]
 
 
-def compute_report(trades: list, portfolios: list) -> dict:
+def compute_report(trades: list, portfolios: list, last_price_minor: Optional[int] = None) -> dict:
     """
     Calcula o relatório final da simulação.
     Args:
-        trades: lista de dicts com `qty`, `price_minor` e `trade_id`.
+        trades: lista de dicts com `qty`, `price_minor` e `trade_id` (pode ser vazia).
         portfolios: lista de dicts com `participant_id`, `cash_total_minor`, `shares_total`
             e `initial_equity_minor`.
+        last_price_minor: preço de avaliação das carteiras (opcional). Sem ele, usa o preço do
+            último negócio; sem negócios, usa 0.
     Returns:
-        dict: `total_qty`, `last_price_minor` e `results` (equity e PnL por participante).
+        dict: `volume`, `vwap_minor` (None sem negócios) e `participants` (`participant_id`,
+            `equity_minor` e `change_minor`, na ordem de `portfolios`).
     Raises:
         TypeError: se algum campo tiver tipo errado.
-        ValueError: se faltar chave, algum valor for inválido, houver ids repetidos ou não
-            houver negócios.
+        ValueError: se faltar chave, algum valor for inválido, houver ids repetidos, o preço
+            for negativo ou algum resultado sair da faixa de int64.
     """
     records = TradeRecord.parse_list(trades)
     views = PortfolioView.parse_list(portfolios)
-    return ReportCalculator.build(records, views).to_dict()
+    if last_price_minor is not None:
+        if FieldReader.require_int(last_price_minor, "last_price_minor") < 0:
+            raise ValueError(f"'last_price_minor' deve ser >= 0: {last_price_minor}")
+    return ReportCalculator.build(records, views, last_price_minor).to_dict()
 
 
 __all__ = [

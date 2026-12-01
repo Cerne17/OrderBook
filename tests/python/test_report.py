@@ -21,9 +21,9 @@ class ReportTest(unittest.TestCase):
     def test_report_to_dict(self):
         report = Report(10, 1000, (ParticipantResult(1, 16000, 1000),))
         self.assertEqual(report.to_dict(), {
-            "total_qty": 10,
-            "last_price_minor": 1000,
-            "results": [{"participant_id": 1, "equity_minor": 16000, "pnl_minor": 1000}],
+            "volume": 10,
+            "vwap_minor": 1000,
+            "participants": [{"participant_id": 1, "equity_minor": 16000, "change_minor": 1000}],
         })
 
     def test_duplicate_ids(self):
@@ -34,76 +34,102 @@ class ReportTest(unittest.TestCase):
 
     def test_calculator(self):
         report = ReportCalculator.build(TradeRecord.parse_list([TRADE]), PortfolioView.parse_list([PORT]))
-        self.assertEqual(report.results[0].equity_minor, 15000)
-        self.assertEqual(report.results[0].pnl_minor, 0)
+        self.assertEqual(report.participants[0].equity_minor, 15000)
+        self.assertEqual(report.participants[0].change_minor, 0)
 
-    def test_calculator_without_trades(self):
-        with self.assertRaises(ValueError):
-            ReportCalculator.build([], PortfolioView.parse_list([PORT]))
+    def test_extra_trade_keys_ignored(self):
+        trade = {**TRADE, "round": 3, "buyer_id": 1, "seller_id": 2}
+        self.assertEqual(compute_report([trade], [PORT])["volume"], 10)
 
-    def test_last_price_is_highest_trade_id(self):
+    def test_default_price_is_highest_trade_id(self):
         later = {"qty": 5, "price_minor": 1200, "trade_id": 3}
         earlier = {"qty": 2, "price_minor": 900, "trade_id": 2}
         report = compute_report([later, TRADE, earlier], [PORT])
-        self.assertEqual(report["last_price_minor"], 1200)
-        self.assertEqual(report["total_qty"], 17)
-        self.assertEqual(report["results"][0]["pnl_minor"], 2000)
+        self.assertEqual(report["volume"], 17)
+        self.assertEqual(report["participants"][0]["change_minor"], 2000)
 
-    def test_compute_report_rejects_bad_input(self):
+    def test_vwap_is_floor_of_weighted_average(self):
+        trades = [{"qty": 1, "price_minor": 10, "trade_id": 1}, {"qty": 2, "price_minor": 11, "trade_id": 2}]
+        self.assertEqual(compute_report(trades, [])["vwap_minor"], 10)  # 32 // 3
+        self.assertEqual(compute_report([TRADE], [])["vwap_minor"], 1000)
+
+    def test_explicit_last_price_overrides_trades(self):
+        report = compute_report([TRADE], [PORT], 1100)
+        self.assertEqual(report["participants"][0]["equity_minor"], 16000)
+        self.assertEqual(report["vwap_minor"], 1000)
+
+    def test_without_trades(self):
+        report = compute_report([], [PORT], 1100)
+        self.assertEqual(report["volume"], 0)
+        self.assertIsNone(report["vwap_minor"])
+        self.assertEqual(report["participants"], [
+            {"participant_id": 1, "equity_minor": 16000, "change_minor": 1000}])
+
+    def test_without_trades_and_price_uses_zero(self):
+        report = compute_report([], [PORT])
+        self.assertEqual(report["participants"][0]["equity_minor"], 5000)
+        self.assertEqual(report["participants"][0]["change_minor"], -10000)
+
+    def test_empty_everything(self):
+        self.assertEqual(compute_report([], []), {"volume": 0, "vwap_minor": None, "participants": []})
+
+    def test_last_price_validation(self):
         with self.assertRaises(TypeError):
-            compute_report({}, [PORT])
+            compute_report([TRADE], [PORT], "1000")
         with self.assertRaises(TypeError):
-            compute_report([{**TRADE, "qty": True}], [PORT])
+            compute_report([TRADE], [PORT], True)
         with self.assertRaises(ValueError):
-            compute_report([TRADE], [{**PORT, "shares_total": -1}])
-        with self.assertRaises(ValueError):
-            compute_report([{"qty": 1, "price_minor": 1}], [PORT])
+            compute_report([TRADE], [PORT], -1)
 
     def test_empty_portfolios(self):
-        self.assertEqual(compute_report([TRADE], [])["results"], [])
-
-    def test_empty_trades(self):
-        with self.assertRaises(ValueError):
-            compute_report([], [PORT])
+        self.assertEqual(compute_report([TRADE], [])["participants"], [])
 
     def test_trade_id_zero_rejected(self):
         with self.assertRaises(ValueError):
             compute_report([{**TRADE, "trade_id": 0}], [PORT])
 
-    def test_results_follow_portfolio_order(self):
+    def test_participants_follow_portfolio_order(self):
         ports = [{**PORT, "participant_id": pid} for pid in (7, 3, 5)]
-        ids = [r["participant_id"] for r in compute_report([TRADE], ports)["results"]]
+        ids = [r["participant_id"] for r in compute_report([TRADE], ports)["participants"]]
         self.assertEqual(ids, [7, 3, 5])
 
-    def test_negative_pnl(self):
+    def test_negative_change(self):
         port = {**PORT, "initial_equity_minor": 20000}
-        self.assertEqual(compute_report([TRADE], [port])["results"][0]["pnl_minor"], -5000)
+        self.assertEqual(compute_report([TRADE], [port])["participants"][0]["change_minor"], -5000)
 
     def test_empty_wallet(self):
         port = {**PORT, "cash_total_minor": 0, "shares_total": 0}
-        result = compute_report([TRADE], [port])["results"][0]
-        self.assertEqual((result["equity_minor"], result["pnl_minor"]), (0, -15000))
+        result = compute_report([TRADE], [port])["participants"][0]
+        self.assertEqual((result["equity_minor"], result["change_minor"]), (0, -15000))
 
     def test_non_list_arguments(self):
         with self.assertRaises(TypeError):
             compute_report([TRADE], None)
+        with self.assertRaises(TypeError):
+            compute_report({}, [PORT])
+        with self.assertRaises(TypeError):
+            compute_report([{**TRADE, "qty": True}], [PORT])
+
+    def test_invalid_items(self):
+        with self.assertRaises(ValueError):
+            compute_report([TRADE], [{**PORT, "shares_total": -1}])
+        with self.assertRaises(ValueError):
+            compute_report([{"qty": 1, "price_minor": 1}], [PORT])
 
     def test_equity_overflow_fails_explicitly(self):
-        port = {**PORT, "shares_total": INT64_MAX}
         with self.assertRaises(ValueError):
-            compute_report([TRADE], [port])
+            compute_report([TRADE], [{**PORT, "shares_total": INT64_MAX}])
 
-    def test_pnl_at_int64_edges_does_not_overflow(self):
-        # equity e capital inicial são não negativos e cabem em int64, logo a diferença também cabe.
-        port = {**PORT, "cash_total_minor": 0, "shares_total": 0, "initial_equity_minor": INT64_MAX}
-        self.assertEqual(compute_report([TRADE], [port])["results"][0]["pnl_minor"], -INT64_MAX)
-        port = {**PORT, "cash_total_minor": INT64_MAX, "shares_total": 0, "initial_equity_minor": 0}
-        self.assertEqual(compute_report([TRADE], [port])["results"][0]["pnl_minor"], INT64_MAX)
-
-    def test_total_qty_overflow_fails_explicitly(self):
+    def test_volume_overflow_fails_explicitly(self):
         trades = [{**TRADE, "qty": INT64_MAX, "trade_id": 1}, {**TRADE, "qty": 1, "trade_id": 2}]
         with self.assertRaises(ValueError):
             compute_report(trades, [])
+
+    def test_change_at_int64_edges_does_not_overflow(self):
+        port = {**PORT, "cash_total_minor": 0, "shares_total": 0, "initial_equity_minor": INT64_MAX}
+        self.assertEqual(compute_report([TRADE], [port])["participants"][0]["change_minor"], -INT64_MAX)
+        port = {**PORT, "cash_total_minor": INT64_MAX, "shares_total": 0, "initial_equity_minor": 0}
+        self.assertEqual(compute_report([TRADE], [port])["participants"][0]["change_minor"], INT64_MAX)
 
 
 if __name__ == "__main__":
