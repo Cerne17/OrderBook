@@ -98,9 +98,13 @@ void Portfolio::settleBuy(Quantity qty, Money tradePrice, Money limitPrice) {
     if (reserved > holdings_.cashReserved) {
         throw ValidationError("liquidação de compra maior que o caixa reservado");
     }
+    const Money refund = checkedMul(limitPrice - tradePrice, qty);
+    const Money newCashFree = checkedAdd(holdings_.cashFree, refund);
+    const Quantity newSharesFree = checkedAdd(holdings_.sharesFree, qty);
+    checkedAdd(newSharesFree, holdings_.sharesReserved);
     holdings_.cashReserved -= reserved;
-    holdings_.cashFree += checkedMul(limitPrice - tradePrice, qty);  // devolução da diferença
-    holdings_.sharesFree += qty;
+    holdings_.cashFree = newCashFree;  // devolução da diferença
+    holdings_.sharesFree = newSharesFree;
 }
 
 void Portfolio::settleSell(Quantity qty, Money tradePrice) {
@@ -109,8 +113,11 @@ void Portfolio::settleSell(Quantity qty, Money tradePrice) {
     if (qty > holdings_.sharesReserved) {
         throw ValidationError("liquidação de venda maior que as ações reservadas");
     }
+    const Money proceeds = checkedMul(tradePrice, qty);
+    const Money newCash = checkedAdd(holdings_.cashFree, proceeds);
+    checkedAdd(newCash, holdings_.cashReserved);
     holdings_.sharesReserved -= qty;
-    holdings_.cashFree = checkedAdd(holdings_.cashFree, checkedMul(tradePrice, qty));
+    holdings_.cashFree = newCash;
 }
 
 }  // namespace market
