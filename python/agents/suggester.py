@@ -3,7 +3,7 @@ Sugestão de ordens pelos agentes.
 
 A cada rodada, cada agente cujo intervalo coincide com a rodada decide se compra
 ou vende, quanto e a que preço, de acordo com o seu perfil. O sorteio usa uma
-semente derivada da rodada, do agente e da semente informada (se houver), então a
+semente derivada da rodada, do agente e da semente informada, então a
 mesma entrada gera sempre as mesmas ordens.
 """
 
@@ -54,11 +54,9 @@ def _price(context, side, offset_bps):
     # O arredondamento ao tick é sempre em direção à referência, para não passar da margem.
     reference = context["reference_price_minor"]
     tick = context["tick_size_minor"]
-    step = BPS_DENOMINATOR * tick
-    if side == "BUY":
-        price = reference * (BPS_DENOMINATOR + offset_bps) // step * tick
-    else:
-        price = -(-reference * (BPS_DENOMINATOR - offset_bps) // step) * tick  # teto
+    ticks = reference * offset_bps // (BPS_DENOMINATOR * tick)
+    displacement = ticks * tick
+    price = reference + displacement if side == "BUY" else reference - displacement
     if price > INT64_MAX:
         raise ValueError(f"preço sugerido fora da faixa de int64: {price}")
     return price
@@ -71,33 +69,31 @@ def _max_qty(agent, side, price):
     return min(agent["profile"]["max_lot"], agent["shares_free"])
 
 
-def suggest_orders(context, agents, seed=None):
+def suggest_orders(context, agents, seed):
     """
     Sugere as ordens dos agentes em uma rodada.
     Args:
         context: dict com `round`, `ticker`, `reference_price_minor`, `last_price_minor`,
             `tick_size_minor`, `best_bid_minor` e `best_ask_minor`.
         agents: lista de dicts com `agent_id`, `profile`, `cash_free_minor` e `shares_free`.
-        seed: semente da rodada (opcional); mesma entrada e mesma semente geram as mesmas ordens.
+        seed: semente da rodada; mesma entrada e mesma semente geram as mesmas ordens.
     Returns:
         list[dict]: ordens com `agent_id`, `side` ("BUY" ou "SELL"), `qty` e `price_minor`, na
             ordem de `agents`. Agentes que não atuam na rodada ou não conseguem operar não
             geram ordem; se o lado sorteado não for possível, tenta o outro.
     Raises:
-        TypeError: se algum campo tiver tipo errado (inclui `seed` que não seja int nem None).
+        TypeError: se algum campo tiver tipo errado (inclui `seed` que não seja int).
         ValueError: se faltar chave, algum valor for inválido, houver `agent_id` repetido ou o
             preço sugerido ultrapassar a faixa de int64.
     """
-    if seed is not None:
-        check_int(seed, "seed")
+    check_int(seed, "seed")
     market = _read_context(context)
     orders = []
     for agent in _read_agents(agents):
         profile = agent["profile"]
         if (market["round"] + agent["agent_id"]) % profile["interval_rounds"] != 0:
             continue
-        key = f"{market['round']}:{agent['agent_id']}"
-        rng = random.Random(key if seed is None else f"{seed}:{key}")
+        rng = random.Random(f"{seed}:{market['round']}:{agent['agent_id']}")
         preferred = "BUY" if rng.randrange(BPS_DENOMINATOR) < profile["buy_bias_bps"] else "SELL"
         other = "SELL" if preferred == "BUY" else "BUY"
         offset_bps = rng.randint(0, profile["price_margin_bps"])
