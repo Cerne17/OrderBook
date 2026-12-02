@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstdint>
-#include <iosfwd>
 #include <optional>
 #include <string>
 #include <vector>
@@ -27,8 +26,6 @@ class MarketManager {
 private:
     // Ordem de declaração = ordem de construção: bridge_ antes de state_ (uma falha no import
     // do Python estoura cedo).
-    std::istream& in_;
-    std::ostream& out_;
     PythonBridge bridge_;
     MarketState state_;
     bool running_ = false;
@@ -58,8 +55,7 @@ private:
 
 public:
     // Inicia o interpretador e importa o módulo `agents_py` de pythonDir (lança BridgeError).
-    MarketManager(std::istream& in, std::ostream& out, const std::string& pythonDir)
-        : in_(in), out_(out), bridge_(pythonDir, "agents_py") {}
+    explicit MarketManager(const std::string& pythonDir) : bridge_(pythonDir, "agents_py") {}
 
     // Configura o ativo e roda o menu até a opção 0 ou o fim da entrada.
     void run();
