@@ -258,12 +258,6 @@ MarketState readState(std::istream& in) {
 }  // namespace
 
 void saveState(const MarketState& state, const std::string& path) {
-    try {
-        state.validate();  // nunca grava um estado inconsistente
-    } catch (const std::exception& error) {
-        throw std::invalid_argument(std::string("estado atual inválido, nada foi gravado: ") +
-                                    error.what());
-    }
     const std::string temporary = path + ".tmp";
     {
         std::ofstream out(temporary, std::ios::trunc);
@@ -290,14 +284,7 @@ MarketState loadState(const std::string& path) {
     if (!in) {
         throw std::runtime_error("não foi possível abrir " + path);
     }
-    try {
-        MarketState state = readState(in);
-        state.validate();
-        return state;
-    } catch (const std::invalid_argument&) {
-        throw;
-    } catch (const std::exception& error) {
-        // overflow_error, out_of_range etc. vindos das validações: estado inconsistente.
-        throw std::invalid_argument(std::string("estado inconsistente: ") + error.what());
-    }
+    MarketState state = readState(in);
+    state.validate();
+    return state;
 }
