@@ -27,8 +27,8 @@ def compute_report(trades, portfolios, last_price_minor=None):
         last_price_minor: preço de avaliação das carteiras (opcional). Sem ele, usa o preço do
             negócio de maior `trade_id`; sem negócios, usa 0.
     Returns:
-        dict: `volume`, `vwap_minor` (preço médio ponderado por quantidade, arredondado para
-            baixo; None sem negócios) e `participants` (`participant_id`, `equity_minor` e
+        dict: `volume`, `vwap_minor` (preço médio ponderado por quantidade, arredondado ao
+            centavo; None sem negócios) e `participants` (`participant_id`, `equity_minor` e
             `change_minor`, na ordem de `portfolios`).
     Raises:
         TypeError: se algum campo tiver tipo errado.
@@ -48,7 +48,10 @@ def compute_report(trades, portfolios, last_price_minor=None):
                         read_int(trade, "price_minor", where, minimum=1)))
 
     volume = _check_int64(sum(qty for _, qty, _ in records), "volume")
-    vwap = sum(qty * price for _, qty, price in records) // volume if records else None
+    vwap = None
+    if records:
+        total = sum(qty * price for _, qty, price in records)
+        vwap = (total + volume // 2) // volume  # centavo mais próximo, só com inteiros
     if last_price_minor is not None:
         mark_price = last_price_minor
     elif records:
