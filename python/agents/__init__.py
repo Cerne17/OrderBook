@@ -1,7 +1,7 @@
 """
 Estratégias externas do simulador de mercado de ações (EEL670 - Linguagens de Programação).
 
-Pacote importado pelo gerenciador C++ via pybind11 com `import agents`.
+Implementação das funções expostas ao gerenciador C++ pelo módulo `agents_py`.
 O C++ envia e recebe apenas dicts e listas; a validação e a lógica ficam neste pacote.
 
 Funções públicas:

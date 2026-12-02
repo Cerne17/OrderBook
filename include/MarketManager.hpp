@@ -68,9 +68,9 @@ private:
     void releaseReservation(Portfolio& owner, Side side, Quantity qty, Money limitPrice);
 
 public:
-    // Inicia o interpretador e importa o pacote `agents` de pythonDir (lança BridgeError).
+    // Inicia o interpretador e importa o módulo `agents_py` de pythonDir (lança BridgeError).
     MarketManager(std::istream& in, std::ostream& out, const std::string& pythonDir)
-        : in_(in), out_(out), bridge_(pythonDir, "agents") {}
+        : in_(in), out_(out), bridge_(pythonDir, "agents_py") {}
 
     // Configura o ativo e roda o menu até a opção 0 ou o fim da entrada.
     void run();

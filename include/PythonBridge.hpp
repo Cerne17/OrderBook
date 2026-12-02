@@ -49,7 +49,7 @@ struct Report {
 };
 
 // Única porta de entrada para o Python. Monta dicts/listas a partir do estado do mercado,
-// chama as três funções do pacote agents e valida rigorosamente o retorno.
+// chama as três funções do módulo agents_py e valida rigorosamente o retorno.
 class PythonBridge {
 private:
     // A ordem importa: membros são destruídos na ordem inversa da declaração,

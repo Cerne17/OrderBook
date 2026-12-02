@@ -18,7 +18,7 @@ Simulador de um mercado com **um único ativo**, organizado em torno de um livro
 │       PythonBridge ── interpretador Python embarcado (pybind11)             │
 └───────────┬─────────────────────────────────────────────────────────────────┘
             │ dicts (C++ ⇄ Python)
-┌───────────▼────────────────── Python (python/agents/) ──────────────────────┐
+┌───────────▼────────────────── Python (python/agents_py.py) ─────────────────┐
 │ generate_profile  → perfil do agente a partir de estilo, ajustes e semente  │
 │ suggest_orders    → ordens sugeridas pelos agentes a cada rodada            │
 │ compute_report    → relatório final da simulação                            │
@@ -36,11 +36,11 @@ Simulador de um mercado com **um único ativo**, organizado em torno de um livro
 | `StateFile`     | Lê e grava o estado do mercado em arquivo TXT.                          |
 | `ConsoleInput`  | Funções de leitura e validação das entradas do menu.                    |
 
-### Módulo Python (`python/agents/`)
+### Módulo Python (`python/agents_py.py`)
 
-O C++ envia e recebe apenas `dict`s; validação e lógica dos agentes ficam em Python.
+O C++ importa `agents_py.py`, que expõe as três funções implementadas no pacote `python/agents/`. Os dados trafegam como `dict`s e listas, e o C++ valida todos os retornos.
 
-| Módulo          | Conteúdo                                                                 |
+| Arquivo         | Conteúdo                                                                 |
 |-----------------|--------------------------------------------------------------------------|
 | `__init__.py`   | Exporta apenas as três funções públicas do pacote.                       |
 | `styles.py`     | Faixas dos estilos, `read_profile` e `generate_profile`.                 |
@@ -119,7 +119,9 @@ pytest tests/python/   # alternativa para os testes Python
 ├── README.md
 ├── include/          # cabeçalhos C++
 ├── src/              # implementação C++ (inclui main.cpp)
-├── python/agents/    # módulo Python dos agentes
+├── python/
+│   ├── agents_py.py  # módulo importado pelo C++
+│   └── agents/       # implementação das três funções
 ├── tests/
 │   ├── cpp/          # testes do OrderBook e do Portfolio
 │   └── python/       # testes do módulo agents
@@ -129,6 +131,6 @@ pytest tests/python/   # alternativa para os testes Python
 ## Decisões de projeto
 
 - **Python embarcado em vez de processo externo:** o interpretador roda no mesmo processo, via `pybind11/embed.h`; os dados cruzam a fronteira como `dict`s, sem serialização em texto nem `system()`/`pipe()`.
-- **Validação na fronteira:** tudo o que vem do C++ é validado em Python (`FieldReader`, `Profile`), com `TypeError`/`ValueError` em caso de dado inválido.
+- **Validação na fronteira:** tudo o que vem do C++ é validado em Python (`validation.py`), com `TypeError`/`ValueError` em caso de dado inválido.
 - **Reprodutibilidade:** perfis são sorteados com semente explícita; a mesma semente gera o mesmo perfil.
 - **Estilos como tabela de faixas:** novos estilos entram na tabela `STYLES` de `styles.py` sem alterar o restante.
