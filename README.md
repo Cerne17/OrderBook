@@ -47,6 +47,7 @@ flowchart TB
 | Componente      | Responsabilidade                                                        |
 |-----------------|-------------------------------------------------------------------------|
 | `MarketManager` | Coordena participantes, livro, carteiras, rodadas e agentes.            |
+| `MarketState`   | Reúne ativo, livro, carteiras, negócios e contadores da sessão.         |
 | `OrderBook`     | Mantém ordens de compra e venda e executa o casamento entre elas.       |
 | `Portfolio`     | Guarda o saldo e a posição no ativo de um participante.                 |
 | `PythonBridge`  | Inicializa o interpretador embarcado e converte dados entre C++ e Python. |
@@ -75,7 +76,7 @@ Cada agente tem quatro parâmetros inteiros, sorteados dentro das faixas do esti
 | `interval_rounds`  | 1 – 100        | Número de rodadas entre ordens.              |
 | `price_margin_bps` | 0 – 1 000      | Desvio máximo da referência, em bps.         |
 
-Estilos: **Conservador** (lotes pequenos, ordens espaçadas, margens estreitas), **Moderado** (intermediário) e **Agressivo** (lotes grandes, ordens frequentes, margens largas). Os campos podem ser substituídos após o sorteio por `overrides`.
+Estilos: **Conservador** (lotes pequenos, ordens espaçadas, margens estreitas), **Moderado** (intermediário) e **Agressivo** (lotes grandes, ordens frequentes, margens largas). No cadastro, os quatro ajustes são opcionais: um valor informado substitui o sorteado (`overrides`), e deixar vazio mantém o sorteio.
 
 ## Requisitos
 
@@ -102,7 +103,7 @@ O caminho absoluto de `python/` é gravado no binário na compilação (`AGENTS_
 
 ## Menu
 
-Ao iniciar, o programa exibe o menu:
+Ao iniciar, o programa pede o ticker, o preço de referência e o incremento mínimo de preço. Em seguida, exibe o menu:
 
 | Opção | Ação                                    |
 |-------|-----------------------------------------|
@@ -136,5 +137,5 @@ Fluxo típico: cadastre participantes (com estilo de agente, quando automáticos
 
 - **Python embarcado em vez de processo externo:** o interpretador roda no mesmo processo, via `pybind11/embed.h`; os dados cruzam a fronteira como `dict`s, sem serialização em texto nem `system()`/`pipe()`.
 - **Validação na fronteira:** o C++ valida as entradas do menu e confere tipos, campos e faixas de tudo o que o Python devolve (`PythonBridge`).
-- **Reprodutibilidade:** perfis são sorteados com semente explícita; a mesma semente gera o mesmo perfil.
-- **Estilos como tabela de faixas:** novos estilos entram na tabela `STYLES` de `styles.py` sem alterar o restante.
+- **Reprodutibilidade:** perfis e ordens das rodadas são sorteados com semente explícita; as mesmas entradas e sementes geram os mesmos resultados.
+- **Estilos como tabela de faixas:** as faixas de cada estilo ficam na tabela `STYLES` de `styles.py`. Um estilo novo também exige incluí-lo no C++: enum `AgentStyle`, `toString`, `parseStyle` e textos do menu.
