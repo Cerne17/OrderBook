@@ -7,22 +7,39 @@ Simulador de um mercado com **um único ativo**, organizado em torno de um livro
 
 ## Arquitetura
 
-```
-┌───────────────────────────── C++ (gerenciador) ─────────────────────────────┐
-│ main ── ConsoleInput (menu)                                                 │
-│           │                                                                 │
-│       MarketManager ── OrderBook   (livro de ofertas e casamento de ordens) │
-│           │         ── Portfolio   (saldo e posição de cada participante)   │
-│           │         ── StateFile   (carregar/salvar estado em TXT)          │
-│           │                                                                 │
-│       PythonBridge ── interpretador Python embarcado (pybind11)             │
-└───────────┬─────────────────────────────────────────────────────────────────┘
-            │ dicts (C++ ⇄ Python)
-┌───────────▼────────────────── Python (python/agents_py.py) ─────────────────┐
-│ generate_profile  → perfil do agente a partir de estilo, ajustes e semente  │
-│ suggest_orders    → ordens sugeridas pelos agentes a cada rodada            │
-│ compute_report    → relatório final da simulação                            │
-└─────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    U([Usuário])
+
+    subgraph CPP["C++ (gerenciador)"]
+        MM["MarketManager<br/>menu, regras e rodadas"]
+        CI["ConsoleInput<br/>leitura das entradas"]
+        MS["MarketState<br/>estado da sessão"]
+        OB["OrderBook<br/>livro de ofertas"]
+        PF["Portfolio<br/>caixa e ações"]
+        SF["StateFile<br/>salvar e carregar"]
+        PB["PythonBridge<br/>Python embarcado (pybind11)"]
+    end
+
+    subgraph PY["Python (agents_py.py)"]
+        GP["generate_profile<br/>perfil do agente"]
+        SO["suggest_orders<br/>ordens de cada rodada"]
+        CR["compute_report<br/>indicadores finais"]
+    end
+
+    TXT[("estado.txt")]
+
+    U <-->|"opção / resultado"| MM
+    MM --> CI
+    MM --> MS
+    MM --> SF
+    MM --> PB
+    MS --> OB
+    MS --> PF
+    SF <--> TXT
+    PB <-->|"dicts em memória"| GP
+    PB <--> SO
+    PB <--> CR
 ```
 
 ### Componentes C++
