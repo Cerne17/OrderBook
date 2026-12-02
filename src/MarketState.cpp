@@ -125,15 +125,6 @@ void checkTrades(const MarketState& state, const std::set<Id>& participantIds) {
     }
 }
 
-void checkLastPrice(const MarketState& state) {
-    if (state.trades.empty() != !state.lastPriceMinor.has_value()) {
-        throw std::invalid_argument("último preço inconsistente com o histórico de negócios");
-    }
-    if (state.lastPriceMinor && *state.lastPriceMinor != state.trades.back().priceMinor) {
-        throw std::invalid_argument("último preço difere do último negócio");
-    }
-}
-
 }  // namespace
 
 void MarketState::validate() const {
@@ -143,5 +134,4 @@ void MarketState::validate() const {
     checkOpenOrders(*this, participantIds);
     checkReservations(*this);
     checkTrades(*this, participantIds);
-    checkLastPrice(*this);
 }

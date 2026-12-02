@@ -7,10 +7,9 @@
 // Persistência do estado em TXT, só com fluxos de arquivo de C++.
 //
 // Formato (uma entidade por linha, campos separados por espaço):
-//   MARKETSIM 1
+//   MARKETSIM 2
 //   ASSET <ticker> <referencia> <tick>
 //   COUNTERS <rodada> <prox_participante> <prox_ordem> <prox_negocio> <ultima_semente>
-//   LASTPRICE <centavos | NONE>
 //   PARTICIPANTS <n>
 //   P <id> "<nome>" MANUAL <caixa_livre> <caixa_res> <acoes_livres> <acoes_res> <patr_inicial>
 //   P <id> "<nome>" AGENT  ...mesmos campos... <estilo> <semente> <bias> <lote> <intervalo> <margem>

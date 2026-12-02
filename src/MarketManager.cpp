@@ -41,10 +41,7 @@ MatchResult MarketManager::processOrder(Id participantId, Side side, Quantity qt
     if (result.selfTradeCancelledQty > 0) {
         releaseReservation(owner, side, result.selfTradeCancelledQty, limitPrice);
     }
-    if (!result.trades.empty()) {
-        state_.lastPriceMinor = result.trades.back().priceMinor;
-        state_.trades.insert(state_.trades.end(), result.trades.begin(), result.trades.end());
-    }
+    state_.trades.insert(state_.trades.end(), result.trades.begin(), result.trades.end());
     return result;
 }
 

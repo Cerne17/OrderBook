@@ -36,16 +36,17 @@ struct MarketState {
     Id nextTradeId = 1;
     Seed lastRoundsSeed = 0;
 
-    std::optional<Money> lastPriceMinor;
     OrderBook book;
     std::vector<Portfolio> portfolios;
     std::vector<Trade> trades;
 
     // Último preço negociado; sem negócios, o preço de referência.
-    Money markPrice() const { return lastPriceMinor.value_or(asset.referencePriceMinor); }
+    Money markPrice() const {
+        return trades.empty() ? asset.referencePriceMinor : trades.back().priceMinor;
+    }
     // Lança std::out_of_range.
     Portfolio& requirePortfolio(Id id);
-    // Confere as invariantes (IDs, reservas x livro, negócios, último preço).
+    // Confere as invariantes (IDs, reservas x livro, negócios).
     // Lança std::invalid_argument (ou std::overflow_error se uma reserva estourar int64).
     void validate() const;
 };

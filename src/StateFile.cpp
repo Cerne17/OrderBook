@@ -4,13 +4,12 @@
 #include <cstdio>
 #include <fstream>
 #include <iomanip>
-#include <sstream>
 #include <stdexcept>
 #include <vector>
 
 namespace {
 
-constexpr std::int64_t kFormatVersion = 1;
+constexpr std::int64_t kFormatVersion = 2;
 constexpr std::int64_t kMaxRecords = 10'000'000;
 
 // -----------------------------------------------------------------------------
@@ -50,13 +49,6 @@ void writeState(std::ostream& out, const MarketState& state) {
         << state.asset.tickSizeMinor << '\n';
     out << "COUNTERS " << state.round << ' ' << state.nextParticipantId << ' '
         << state.nextOrderId << ' ' << state.nextTradeId << ' ' << state.lastRoundsSeed << '\n';
-    out << "LASTPRICE ";
-    if (state.lastPriceMinor) {
-        out << *state.lastPriceMinor;
-    } else {
-        out << "NONE";
-    }
-    out << '\n';
     out << "PARTICIPANTS " << state.portfolios.size() << '\n';
     for (const Portfolio& portfolio : state.portfolios) {
         writePortfolio(out, portfolio);
@@ -211,18 +203,6 @@ MarketState readState(std::istream& in) {
     state.nextOrderId = readField(in, "próxima ordem");
     state.nextTradeId = readField(in, "próximo negócio");
     state.lastRoundsSeed = readField(in, "última semente");
-
-    expectTag(in, "LASTPRICE");
-    const std::string lastPrice = readWord(in, "último preço");
-    if (lastPrice != "NONE") {
-        std::istringstream token(lastPrice);
-        std::int64_t value = 0;
-        char extra = 0;
-        if (!(token >> value) || (token >> extra)) {
-            fail("último preço inválido: " + lastPrice);
-        }
-        state.lastPriceMinor = value;
-    }
 
     expectTag(in, "PARTICIPANTS");
     const std::int64_t participantCount = readCount(in, "PARTICIPANTS");
