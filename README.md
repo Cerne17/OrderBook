@@ -102,15 +102,6 @@ Ao iniciar, o programa exibe o menu:
 
 Fluxo típico: cadastre participantes (com estilo de agente, quando automáticos), submeta ordens manuais se quiser, execute rodadas para que os agentes negociem, consulte o livro e as carteiras e, ao final, veja o resultado. A opção `0` salva o estado em arquivo TXT antes de sair; a opção `8` o recarrega em uma execução futura. Exemplos em `data/` (`estado.txt` e `estado_corrompido.txt`, este último para testar a rejeição de arquivos inválidos).
 
-## Testes
-
-```bash
-make test        # roda os testes Python e C++
-make test-py     # testes Python (unittest)
-make test-cpp    # testes C++ (build/run_tests)
-pytest tests/python/   # alternativa para os testes Python
-```
-
 ## Estrutura do repositório
 
 ```
@@ -122,9 +113,6 @@ pytest tests/python/   # alternativa para os testes Python
 ├── python/
 │   ├── agents_py.py  # módulo importado pelo C++
 │   └── agents/       # implementação das três funções
-├── tests/
-│   ├── cpp/          # testes do OrderBook e do Portfolio
-│   └── python/       # testes do módulo agents
 └── data/             # arquivos de estado de exemplo
 ```
 

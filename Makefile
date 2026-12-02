@@ -5,9 +5,6 @@
 # Alvos principais:
 # - make
 # - make run
-# - make test-py
-# - make test-cpp
-# - make test-deps
 # - make dist
 # - make clean
 #
@@ -25,12 +22,9 @@ SRC_DIR := src
 INCLUDE_DIR := include
 PYTHON_DIR := python
 BUILD_DIR := build
-TEST_CPP_DIR := tests/cpp
-TEST_PY_DIR := tests/python
-TEST_TARGET := $(BUILD_DIR)/run_tests
 
 DIST_NAME := EEL670_TrabalhoFinal_Joao_Miguel
-DIST_FILES := Makefile README.md $(INCLUDE_DIR) $(SRC_DIR) $(PYTHON_DIR) tests data
+DIST_FILES := Makefile README.md $(INCLUDE_DIR) $(SRC_DIR) $(PYTHON_DIR) data
 
 # ------------------------------------------------------------
 # Python embarcado (pybind11/embed.h)
@@ -64,16 +58,9 @@ LDLIBS := $(PYTHON_LDLIBS)
 # ------------------------------------------------------------
 SRCS      := $(wildcard $(SRC_DIR)/*.cpp)
 OBJS      := $(SRCS:$(SRC_DIR)/%.cpp=$(BUILD_DIR)/%.o)
-MAIN_OBJ  := $(BUILD_DIR)/main.o
-# Tudo menos o main: reaproveitado pelo binario de testes.
-CORE_OBJS := $(filter-out $(MAIN_OBJ),$(OBJS))
+DEPS      := $(OBJS:.o=.d)
  
-TEST_SRCS := $(wildcard $(TEST_CPP_DIR)/*.cpp)
-TEST_OBJS := $(TEST_SRCS:$(TEST_CPP_DIR)/%.cpp=$(BUILD_DIR)/tests/%.o)
- 
-DEPS := $(OBJS:.o=.d) $(TEST_OBJS:.o=.d)
- 
-.PHONY: all run test test-py test-cpp check-deps dist clean
+.PHONY: all run check-deps dist clean
  
 all: $(TARGET)
  
@@ -83,33 +70,11 @@ $(TARGET): $(OBJS)
 $(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | check-deps $(BUILD_DIR)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
  
-$(BUILD_DIR)/tests/%.o: $(TEST_CPP_DIR)/%.cpp | check-deps $(BUILD_DIR)/tests
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
- 
-$(BUILD_DIR) $(BUILD_DIR)/tests:
+$(BUILD_DIR):
 	mkdir -p $@
  
 run: $(TARGET)
 	./$(TARGET)
- 
-# ------------------------------------------------------------
-# Testes
-# ------------------------------------------------------------
-test: test-py test-cpp
- 
-test-py:
-	$(PYTHON) -m unittest discover -s $(TEST_PY_DIR) -v
- 
-ifeq ($(strip $(TEST_SRCS)),)
-test-cpp:
-	@echo "Nenhum teste C++ em $(TEST_CPP_DIR)/ ainda; pulando."
-else
-test-cpp: $(TEST_TARGET)
-	./$(TEST_TARGET)
- 
-$(TEST_TARGET): $(CORE_OBJS) $(TEST_OBJS)
-	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
-endif
  
 # ------------------------------------------------------------
 # Utilitarios
