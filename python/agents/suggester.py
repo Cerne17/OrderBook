@@ -23,7 +23,7 @@ def _read_context(data):
         "round": read_int(data, "round", "context", minimum=1),
         "ticker": read_str(data, "ticker", "context"),
         "reference_price_minor": read_int(data, "reference_price_minor", "context", minimum=1),
-        "last_price_minor": read_int(data, "last_price_minor", "context", minimum=1, optional=True),
+        "last_price_minor": read_int(data, "last_price_minor", "context", minimum=1),
         "tick_size_minor": read_int(data, "tick_size_minor", "context", minimum=1),
         "best_bid_minor": read_int(data, "best_bid_minor", "context", minimum=1, optional=True),
         "best_ask_minor": read_int(data, "best_ask_minor", "context", minimum=1, optional=True),

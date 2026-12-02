@@ -75,7 +75,7 @@ py::dict contextToPy(const MarketState& state, std::int64_t round) {
     result["round"] = round;
     result["ticker"] = state.asset.ticker;
     result["reference_price_minor"] = state.asset.referencePriceMinor;
-    result["last_price_minor"] = toPy(state.lastPriceMinor);
+    result["last_price_minor"] = state.markPrice();
     result["tick_size_minor"] = state.asset.tickSizeMinor;
     result["best_bid_minor"] = toPy(state.book.bestBid());
     result["best_ask_minor"] = toPy(state.book.bestAsk());
