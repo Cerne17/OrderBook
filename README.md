@@ -42,7 +42,7 @@ O C++ importa `agents_py.py`, que expõe as três funções implementadas no pac
 
 | Arquivo         | Conteúdo                                                                 |
 |-----------------|--------------------------------------------------------------------------|
-| `__init__.py`   | Exporta apenas as três funções públicas do pacote.                       |
+| `__init__.py`   | Marca o diretório como pacote; as funções são expostas por `agents_py`.  |
 | `styles.py`     | Faixas dos estilos, `read_profile` e `generate_profile`.                 |
 | `suggester.py`  | `suggest_orders(context, agents, seed)`.                                 |
 | `report.py`     | `compute_report(trades, portfolios, last_price_minor)`.                  |
