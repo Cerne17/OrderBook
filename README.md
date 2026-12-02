@@ -43,10 +43,9 @@ O C++ importa `agents_py.py`, que expõe as três funções implementadas no pac
 | Arquivo         | Conteúdo                                                                 |
 |-----------------|--------------------------------------------------------------------------|
 | `__init__.py`   | Marca o diretório como pacote; as funções são expostas por `agents_py`.  |
-| `styles.py`     | Faixas dos estilos, `read_profile` e `generate_profile`.                 |
+| `styles.py`     | Faixas dos estilos e `generate_profile(style, overrides, seed)`.         |
 | `suggester.py`  | `suggest_orders(context, agents, seed)`.                                 |
 | `report.py`     | `compute_report(trades, portfolios, last_price_minor)`.                  |
-| `validation.py` | Funções de validação dos dados vindos do C++.                            |
 
 #### Perfil de agente
 
@@ -119,6 +118,6 @@ Fluxo típico: cadastre participantes (com estilo de agente, quando automáticos
 ## Decisões de projeto
 
 - **Python embarcado em vez de processo externo:** o interpretador roda no mesmo processo, via `pybind11/embed.h`; os dados cruzam a fronteira como `dict`s, sem serialização em texto nem `system()`/`pipe()`.
-- **Validação na fronteira:** tudo o que vem do C++ é validado em Python (`validation.py`), com `TypeError`/`ValueError` em caso de dado inválido.
+- **Validação na fronteira:** o C++ valida as entradas do menu e confere tipos, campos e faixas de tudo o que o Python devolve (`PythonBridge`).
 - **Reprodutibilidade:** perfis são sorteados com semente explícita; a mesma semente gera o mesmo perfil.
 - **Estilos como tabela de faixas:** novos estilos entram na tabela `STYLES` de `styles.py` sem alterar o restante.
