@@ -19,21 +19,6 @@ std::string firstLine(const char* text) {
     return full.substr(0, full.find('\n'));
 }
 
-// Converte um objeto Python em std::string; qualquer falha de conversão vira BridgeError.
-std::string toStdString(const py::handle& value, const std::string& where) {
-    try {
-        return value.cast<std::string>();
-    } catch (const py::cast_error&) {
-        throw BridgeError(where + ": texto não pôde ser convertido");
-    } catch (const py::error_already_set& error) {
-        throw BridgeError(where + ": texto não pôde ser convertido: " + firstLine(error.what()));
-    }
-}
-
-std::string typeName(const py::handle& value) {
-    return toStdString(py::str(py::type::of(value).attr("__name__")), "tipo");
-}
-
 // -----------------------------------------------------------------------------
 // C++ -> Python
 // -----------------------------------------------------------------------------
@@ -112,14 +97,14 @@ py::dict portfolioToPy(const Portfolio& portfolio) {
 // -----------------------------------------------------------------------------
 py::dict requireDict(const py::handle& value, const std::string& where) {
     if (!py::isinstance<py::dict>(value)) {
-        throw BridgeError(where + ": esperado dict, recebido " + typeName(value));
+        throw BridgeError(where + ": esperado dict");
     }
     return py::reinterpret_borrow<py::dict>(value);
 }
 
 py::list requireList(const py::handle& value, const std::string& where) {
     if (!py::isinstance<py::list>(value)) {
-        throw BridgeError(where + ": esperado list, recebido " + typeName(value));
+        throw BridgeError(where + ": esperado list");
     }
     return py::reinterpret_borrow<py::list>(value);
 }
@@ -167,7 +152,7 @@ std::string requireStr(const py::dict& source, const std::string& key, const std
     if (!py::isinstance<py::str>(value)) {
         throw BridgeError(where + "." + key + ": esperado str");
     }
-    return toStdString(value, where + "." + key);
+    return value.cast<std::string>();
 }
 
 AgentProfile parseProfile(const py::handle& result, AgentStyle style, Seed seed) {
@@ -180,11 +165,6 @@ AgentProfile parseProfile(const py::handle& result, AgentStyle style, Seed seed)
     profile.maxLot = requireInt(data, "max_lot", 1, 100, where);
     profile.intervalRounds = requireInt(data, "interval_rounds", 1, 100, where);
     profile.priceMarginBps = requireInt(data, "price_margin_bps", 0, 1000, where);
-    try {
-        profile.validate();
-    } catch (const std::invalid_argument& error) {
-        throw BridgeError(where + ": perfil inválido: " + error.what());
-    }
     return profile;
 }
 
@@ -247,10 +227,8 @@ AgentProfile PythonBridge::generateProfile(AgentStyle style, const ProfileOverri
     py::object result;
     try {
         result = module_.attr("generate_profile")(toString(style), toPy(overrides), seed);
-    } catch (const py::error_already_set& error) {
+    } catch (const std::exception& error) {
         throw BridgeError("erro em generate_profile: " + firstLine(error.what()));
-    } catch (const py::cast_error& error) {
-        throw BridgeError("conversão para generate_profile falhou: " + firstLine(error.what()));
     }
     return parseProfile(result, style, seed);
 }
@@ -266,10 +244,8 @@ SuggestionBatch PythonBridge::suggestOrders(const MarketState& state, std::int64
     py::object result;
     try {
         result = module_.attr("suggest_orders")(contextToPy(state, round), agents, seed);
-    } catch (const py::error_already_set& error) {
+    } catch (const std::exception& error) {
         throw BridgeError("erro em suggest_orders: " + firstLine(error.what()));
-    } catch (const py::cast_error& error) {
-        throw BridgeError("conversão para suggest_orders falhou: " + firstLine(error.what()));
     }
     const py::list items = requireList(result, "suggest_orders");  // falha global
 
@@ -278,7 +254,7 @@ SuggestionBatch PythonBridge::suggestOrders(const MarketState& state, std::int64
         const std::string where = "sugestão[" + std::to_string(i) + "]";
         try {
             batch.orders.push_back(parseSuggestion(items[i], where));
-        } catch (const BridgeError& error) {
+        } catch (const std::exception& error) {
             batch.malformed.push_back(error.what());  // falha individual
         }
     }
@@ -297,10 +273,8 @@ Report PythonBridge::computeReport(const MarketState& state) {
     py::object result;
     try {
         result = module_.attr("compute_report")(trades, portfolios, state.markPrice());
-    } catch (const py::error_already_set& error) {
+    } catch (const std::exception& error) {
         throw BridgeError("erro em compute_report: " + firstLine(error.what()));
-    } catch (const py::cast_error& error) {
-        throw BridgeError("conversão para compute_report falhou: " + firstLine(error.what()));
     }
     Report report = parseReport(result);
 
