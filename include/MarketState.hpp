@@ -48,6 +48,6 @@ struct MarketState {
     Portfolio& requirePortfolio(Id id);
     const Portfolio& requirePortfolio(Id id) const;
     // Confere as invariantes (IDs, reservas x livro, negócios, último preço).
-    // Lança std::invalid_argument (ou std::overflow_error se um patrimônio estourar int64).
+    // Lança std::invalid_argument (ou std::overflow_error se uma reserva estourar int64).
     void validate() const;
 };

@@ -160,9 +160,5 @@ void MarketState::validate() const {
     checkOpenOrders(*this, participantIds);
     checkReservations(*this);
     checkTrades(*this, participantIds);
-    // Falha cedo se o patrimônio de alguma carteira estourar int64.
-    for (const Portfolio& portfolio : portfolios) {
-        portfolio.equityAt(markPrice());
-    }
     checkLastPrice(*this);
 }
