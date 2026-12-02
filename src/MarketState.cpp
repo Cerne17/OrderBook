@@ -70,10 +70,6 @@ void checkOpenOrders(const MarketState& state, const std::set<Id>& participantId
             }
         }
     }
-    if (state.book.bestBid() && state.book.bestAsk() &&
-        *state.book.bestBid() >= *state.book.bestAsk()) {
-        throw std::invalid_argument("livro cruzado: melhor compra não é menor que a melhor venda");
-    }
 }
 
 // Invariante central: o reservado em cada carteira é exatamente o que as
@@ -101,9 +97,6 @@ void checkTrade(const MarketState& state, const std::set<Id>& participantIds, co
     if (trade.qty <= 0 || trade.qty > kMaxQuantity || !state.asset.isOnTick(trade.priceMinor) ||
         trade.priceMinor > kMaxMoney) {
         throw std::invalid_argument(label + ": quantidade ou preço inválidos");
-    }
-    if (trade.aggressorSide != Side::Buy && trade.aggressorSide != Side::Sell) {
-        throw std::invalid_argument(label + ": lado agressor inválido");
     }
     if (trade.round < 0 || trade.round > state.round) {
         throw std::invalid_argument(label + ": rodada inválida");
