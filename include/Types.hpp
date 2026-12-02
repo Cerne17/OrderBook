@@ -21,7 +21,7 @@ inline constexpr Seed kMaxSeed = 2'147'483'647;
 
 enum class Side { Buy, Sell }; // De que lado esta na operacao da bolsa
 enum class AgentStyle { Conservador, Moderado, Agressivo }; // Perfil do investidor
-enum class OrderStatus { Open, PartiallyFilled, Filled, SelfTradeCancelled, Rejected }; // Status da ordem emitida na bolsa
+enum class OrderStatus { Open, PartiallyFilled, Filled, SelfTradeCancelled }; // Status da ordem emitida na bolsa
 
 // toString: valor do sistema -> texto de saída. parse: texto de entrada -> valor do sistema.
 

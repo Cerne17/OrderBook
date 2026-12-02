@@ -240,12 +240,8 @@ void MarketManager::saveAndExit() {
 // -----------------------------------------------------------------------------
 // Impressão
 // -----------------------------------------------------------------------------
-void MarketManager::printOutcome(const SubmitOutcome& outcome) const {
-    if (outcome.status == OrderStatus::Rejected) {
-        out_ << "Ordem rejeitada: " << outcome.rejectReason << '\n';
-        return;
-    }
-    out_ << "Ordem " << outcome.orderId << ": " << toString(outcome.status) << '\n';
+void MarketManager::printOutcome(const MatchResult& outcome) const {
+    out_ << "Ordem " << outcome.orderId << ": " << toString(outcome.status()) << '\n';
     for (const Trade& trade : outcome.trades) {
         printTrade(trade);
     }

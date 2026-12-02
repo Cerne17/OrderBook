@@ -10,16 +10,6 @@
 #include "PythonBridge.hpp"
 #include "Types.hpp"
 
-// Resultado de processar uma ordem (manual ou de agente).
-struct SubmitOutcome {
-    Id orderId = 0;  // 0 quando rejeitada antes de virar ordem
-    OrderStatus status = OrderStatus::Rejected;
-    std::vector<Trade> trades;
-    Quantity restingQty = 0;
-    Quantity selfTradeCancelledQty = 0;
-    std::string rejectReason;
-};
-
 // Resumo de uma rodada simulada.
 struct RoundSummary {
     std::int64_t round = 0;
@@ -30,9 +20,8 @@ struct RoundSummary {
 };
 
 // Controlador do mercado: dono do estado, do menu e da ponte com o Python.
-// Núcleo (MarketManager.cpp): regras de negócio, sem leitura nem impressão. Erros esperados de uma
-// ordem viram SubmitOutcome rejeitado; os demais são exceções padrão (std::invalid_argument,
-// std::out_of_range, std::overflow_error) ou BridgeError.
+// Núcleo (MarketManager.cpp): regras de negócio, sem leitura nem impressão. Erros são
+// exceções padrão (std::invalid_argument, std::out_of_range, std::overflow_error) ou BridgeError.
 // Menu (MarketManagerMenu.cpp): só E/S, delegando ao núcleo.
 class MarketManager {
 private:
@@ -57,7 +46,7 @@ private:
     void showReport();
     void loadStateFromMenu();
     void saveAndExit();
-    void printOutcome(const SubmitOutcome& outcome) const;
+    void printOutcome(const MatchResult& outcome) const;
     void printTrade(const Trade& trade) const;
     void printPortfolio(const Portfolio& portfolio) const;
     void printProfile(const AgentProfile& profile) const;
@@ -84,8 +73,8 @@ public:
     Id registerParticipant(const std::string& name, Money cash, Quantity shares,
                            const std::optional<AgentProfile>& profile);
     // Reserva, casa, liquida e trata autonegociação. Entrada inválida ou saldo insuficiente
-    // devolve status Rejected com o motivo, sem alterar o estado.
-    SubmitOutcome processOrder(Id participantId, Side side, Quantity qty, Money limitPrice);
+    // lança uma exceção com o motivo, sem alterar o estado.
+    MatchResult processOrder(Id participantId, Side side, Quantity qty, Money limitPrice);
     // Cancela uma ordem do próprio participante e libera a reserva. Lança std::out_of_range
     // se o participante ou a ordem não existirem e std::invalid_argument se a ordem for de outro.
     Order cancelOwnOrder(Id participantId, Id orderId);

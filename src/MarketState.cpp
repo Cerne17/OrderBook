@@ -23,11 +23,6 @@ void AssetConfig::validate() const {
     }
 }
 
-bool MarketState::hasPortfolio(Id id) const {
-    return std::any_of(portfolios.begin(), portfolios.end(),
-                       [id](const Portfolio& portfolio) { return portfolio.id() == id; });
-}
-
 Portfolio& MarketState::requirePortfolio(Id id) {
     return const_cast<Portfolio&>(std::as_const(*this).requirePortfolio(id));
 }

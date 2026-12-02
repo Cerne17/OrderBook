@@ -64,8 +64,6 @@ std::string toString(OrderStatus status) {
             return "EXECUTADA";
         case OrderStatus::SelfTradeCancelled:
             return "SALDO CANCELADO (AUTONEGOCIACAO)";
-        case OrderStatus::Rejected:
-            return "REJEITADA";
     }
     return "?";
 }

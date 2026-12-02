@@ -34,52 +34,31 @@ Id MarketManager::registerParticipant(const std::string& name, Money cash, Quant
     return id;
 }
 
-SubmitOutcome MarketManager::processOrder(Id participantId, Side side, Quantity qty,
-                                          Money limitPrice) {
-    SubmitOutcome outcome;
-    try {
-        if (qty <= 0 || qty > kMaxQuantity) {
-            throw std::invalid_argument("quantidade deve estar entre 1 e " +
-                                        std::to_string(kMaxQuantity));
-        }
-        if (!state_.asset.isOnTick(limitPrice) || limitPrice > kMaxMoney) {
-            throw std::invalid_argument("preço deve ser positivo e múltiplo de " +
-                                        formatMoney(state_.asset.tickSizeMinor));
-        }
-        Portfolio& owner = state_.requirePortfolio(participantId);
-        if (side == Side::Buy) {
-            owner.reserveCash(checkedMul(limitPrice, qty));
-        } else {
-            owner.reserveShares(qty);
-        }
-    } catch (const std::invalid_argument& error) {
-        outcome.rejectReason = error.what();
-        return outcome;  // nada mudou: nenhuma reserva, nenhum ID consumido
-    } catch (const std::out_of_range& error) {
-        outcome.rejectReason = error.what();
-        return outcome;
-    } catch (const std::overflow_error& error) {
-        outcome.rejectReason = error.what();
-        return outcome;
+MatchResult MarketManager::processOrder(Id participantId, Side side, Quantity qty,
+                                        Money limitPrice) {
+    if (!state_.asset.isOnTick(limitPrice)) {
+        throw std::invalid_argument("preço deve ser positivo e múltiplo de " +
+                                    formatMoney(state_.asset.tickSizeMinor));
+    }
+    Portfolio& owner = state_.requirePortfolio(participantId);
+    if (side == Side::Buy) {
+        owner.reserveCash(checkedMul(limitPrice, qty));
+    } else {
+        owner.reserveShares(qty);
     }
 
     const Order order{state_.nextOrderId++, participantId, side, limitPrice, qty, qty, 0};
-    const MatchResult result = state_.book.submit(order, state_.round, state_.nextTradeId);
+    MatchResult result = state_.book.submit(order, state_.round, state_.nextTradeId);
+    result.orderId = order.id;
     settleTrades(order, result);
     if (result.selfTradeCancelledQty > 0) {
-        releaseReservation(state_.requirePortfolio(participantId), side,
-                           result.selfTradeCancelledQty, limitPrice);
+        releaseReservation(owner, side, result.selfTradeCancelledQty, limitPrice);
     }
     if (!result.trades.empty()) {
         state_.lastPriceMinor = result.trades.back().priceMinor;
         state_.trades.insert(state_.trades.end(), result.trades.begin(), result.trades.end());
     }
-    outcome.orderId = order.id;
-    outcome.status = result.status();
-    outcome.trades = result.trades;
-    outcome.restingQty = result.restingQty;
-    outcome.selfTradeCancelledQty = result.selfTradeCancelledQty;
-    return outcome;
+    return result;
 }
 
 void MarketManager::settleTrades(const Order& incoming, const MatchResult& result) {
@@ -132,19 +111,17 @@ RoundSummary MarketManager::runRound(Seed seed) {
     // Cada sugestão é avaliada com os saldos já atualizados pelas anteriores.
     for (const SuggestedOrder& suggestion : batch.orders) {
         const std::string who = "agente " + std::to_string(suggestion.agentId);
-        if (!state_.hasPortfolio(suggestion.agentId) ||
-            !state_.requirePortfolio(suggestion.agentId).isAgent()) {
-            summary.rejections.push_back(who + ": não é um agente cadastrado");
-            continue;
+        try {
+            if (!state_.requirePortfolio(suggestion.agentId).isAgent()) {
+                throw std::invalid_argument("não é um agente cadastrado");
+            }
+            const MatchResult result = processOrder(suggestion.agentId, suggestion.side,
+                                                    suggestion.qty, suggestion.priceMinor);
+            ++summary.accepted;
+            summary.tradeCount += static_cast<std::int64_t>(result.trades.size());
+        } catch (const std::exception& error) {
+            summary.rejections.push_back(who + ": " + error.what());
         }
-        const SubmitOutcome outcome = processOrder(suggestion.agentId, suggestion.side,
-                                                   suggestion.qty, suggestion.priceMinor);
-        if (outcome.status == OrderStatus::Rejected) {
-            summary.rejections.push_back(who + ": " + outcome.rejectReason);
-            continue;
-        }
-        ++summary.accepted;
-        summary.tradeCount += static_cast<std::int64_t>(outcome.trades.size());
     }
     return summary;
 }

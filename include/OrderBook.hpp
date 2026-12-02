@@ -10,6 +10,7 @@
 
 // Resultado de submeter uma ordem ao livro.
 struct MatchResult {
+    Id orderId = 0;  // preenchido pelo MarketManager
     std::vector<Trade> trades;
     Quantity restingQty = 0;             // saldo que ficou no livro
     Quantity selfTradeCancelledQty = 0;  // saldo cancelado por autonegociação

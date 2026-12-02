@@ -43,7 +43,6 @@ struct MarketState {
 
     // Último preço negociado; sem negócios, o preço de referência.
     Money markPrice() const { return lastPriceMinor.value_or(asset.referencePriceMinor); }
-    bool hasPortfolio(Id id) const;
     // Lançam std::out_of_range.
     Portfolio& requirePortfolio(Id id);
     const Portfolio& requirePortfolio(Id id) const;
