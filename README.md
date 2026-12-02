@@ -57,7 +57,7 @@ Cada agente tem quatro parâmetros inteiros, sorteados dentro das faixas do esti
 | `buy_bias_bps`     | 0 – 10 000     | Viés de compra, em bps (1 bps = 0,01%).      |
 | `max_lot`          | 1 – 100        | Tamanho máximo do lote de uma ordem.         |
 | `interval_rounds`  | 1 – 100        | Número de rodadas entre ordens.              |
-| `price_margin_bps` | 0 – 1 000      | Margem de preço, em bps.                     |
+| `price_margin_bps` | 0 – 1 000      | Desvio máximo da referência, em bps.         |
 
 Estilos: **Conservador** (lotes pequenos, ordens espaçadas, margens estreitas), **Moderado** (intermediário) e **Agressivo** (lotes grandes, ordens frequentes, margens largas). Os campos podem ser substituídos após o sorteio por `overrides`.
 

@@ -50,14 +50,15 @@ def _read_agents(items):
 
 
 def _price(context, side, offset_bps):
-    # Compra paga até `offset_bps` acima da âncora (último negócio ou, sem negócios, a
-    # referência); venda aceita até `offset_bps` abaixo. O resultado é arredondado ao tick
-    # mais próximo e nunca fica abaixo de um tick.
-    anchor = context["last_price_minor"] or context["reference_price_minor"]
-    sign = 1 if side == "BUY" else -1
-    raw = anchor * (BPS_DENOMINATOR + sign * offset_bps) // BPS_DENOMINATOR
+    # Compra paga até `offset_bps` acima da referência; venda aceita até `offset_bps` abaixo.
+    # O arredondamento ao tick é sempre em direção à referência, para não passar da margem.
+    reference = context["reference_price_minor"]
     tick = context["tick_size_minor"]
-    price = max(tick, (raw + tick // 2) // tick * tick)
+    step = BPS_DENOMINATOR * tick
+    if side == "BUY":
+        price = reference * (BPS_DENOMINATOR + offset_bps) // step * tick
+    else:
+        price = -(-reference * (BPS_DENOMINATOR - offset_bps) // step) * tick  # teto
     if price > INT64_MAX:
         raise ValueError(f"preço sugerido fora da faixa de int64: {price}")
     return price

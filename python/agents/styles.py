@@ -13,13 +13,13 @@ from .validation import check_int, check_range, read_dict, read_int
 
 # Faixa válida de cada parâmetro (inclusiva). A ordem das chaves define a ordem dos sorteios.
 LIMITS = {
-    # diferença percentual entre preço de compra e preço de venda, em bps (0,01%)
+    # probabilidade de compra, em bps (0,01%)
     "buy_bias_bps": (0, 10_000),
     # tamanho máximo do lote de ordens
     "max_lot": (1, 100),
     # número de rodadas entre ordens
     "interval_rounds": (1, 100),
-    # margem de preço, em bps (0,01%)
+    # desvio máximo do preço em relação à referência, em bps (0,01%)
     "price_margin_bps": (0, 1_000),
 }
 
