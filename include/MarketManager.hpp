@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <iosfwd>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,14 +29,38 @@ struct RoundSummary {
     std::vector<std::string> rejections;
 };
 
-// Núcleo do mercado: regras de negócio, sem leitura nem impressão. Dono do estado e da ponte
-// com o Python. Erros esperados de uma ordem viram SubmitOutcome rejeitado; os demais são
-// exceções padrão (std::invalid_argument, std::out_of_range, std::overflow_error) ou BridgeError.
+// Controlador do mercado: dono do estado, do menu e da ponte com o Python.
+// Núcleo (MarketManager.cpp): regras de negócio, sem leitura nem impressão. Erros esperados de uma
+// ordem viram SubmitOutcome rejeitado; os demais são exceções padrão (std::invalid_argument,
+// std::out_of_range, std::overflow_error) ou BridgeError.
+// Menu (MarketManagerMenu.cpp): só E/S, delegando ao núcleo.
 class MarketManager {
 private:
-    // bridge_ antes de state_: uma falha no import do Python estoura cedo.
+    // Ordem de declaração = ordem de construção: bridge_ antes de state_ (uma falha no import
+    // do Python estoura cedo).
+    std::istream& in_;
+    std::ostream& out_;
     PythonBridge bridge_;
     MarketState state_;
+    bool running_ = false;
+
+    // Menu (MarketManagerMenu.cpp).
+    void configureAsset();
+    void printMenu() const;
+    void dispatch(std::int64_t option);
+    void registerParticipant();
+    void showBook() const;
+    void showPortfolio();
+    void submitOrder();
+    void cancelOrder();
+    void runRounds();
+    void showReport();
+    void loadStateFromMenu();
+    void saveAndExit();
+    void printOutcome(const SubmitOutcome& outcome) const;
+    void printTrade(const Trade& trade) const;
+    void printPortfolio(const Portfolio& portfolio) const;
+    void printProfile(const AgentProfile& profile) const;
 
     // Liquida cada negócio de `result` nas carteiras do comprador e do vendedor.
     void settleTrades(const Order& incoming, const MatchResult& result);
@@ -44,7 +69,11 @@ private:
 
 public:
     // Inicia o interpretador e importa o pacote `agents` de pythonDir (lança BridgeError).
-    explicit MarketManager(const std::string& pythonDir) : bridge_(pythonDir, "agents") {}
+    MarketManager(std::istream& in, std::ostream& out, const std::string& pythonDir)
+        : in_(in), out_(out), bridge_(pythonDir, "agents") {}
+
+    // Configura o ativo e roda o menu até a opção 0 ou o fim da entrada.
+    void run();
 
     const MarketState& state() const { return state_; }
 

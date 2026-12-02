@@ -90,17 +90,17 @@ Ao iniciar, o programa exibe o menu:
 
 | Opção | Ação                                    |
 |-------|-----------------------------------------|
-| 0     | Cadastrar participante                  |
-| 1     | Consultar livro de ofertas              |
-| 2     | Consultar carteira                      |
-| 3     | Submeter ordem                          |
-| 4     | Cancelar ordem                          |
-| 5     | Executar N rodadas                      |
-| 6     | Consultar resultado                     |
-| 7     | Carregar estado a partir de arquivo TXT |
-| 8     | Salvar e encerrar                       |
+| 1     | Cadastrar participante                  |
+| 2     | Consultar livro de ofertas              |
+| 3     | Consultar carteira                      |
+| 4     | Submeter ordem                          |
+| 5     | Cancelar ordem                          |
+| 6     | Executar N rodadas                      |
+| 7     | Consultar resultado                     |
+| 8     | Carregar estado a partir de arquivo TXT |
+| 0     | Salvar e encerrar                       |
 
-Fluxo típico: cadastre participantes (com estilo de agente, quando automáticos), submeta ordens manuais se quiser, execute rodadas para que os agentes negociem, consulte o livro e as carteiras e, ao final, veja o resultado. A opção `8` salva o estado em arquivo TXT antes de sair; a opção `7` o recarrega em uma execução futura. Exemplos em `data/` (`estado.txt` e `estado_corrompido.txt`, este último para testar a rejeição de arquivos inválidos).
+Fluxo típico: cadastre participantes (com estilo de agente, quando automáticos), submeta ordens manuais se quiser, execute rodadas para que os agentes negociem, consulte o livro e as carteiras e, ao final, veja o resultado. A opção `0` salva o estado em arquivo TXT antes de sair; a opção `8` o recarrega em uma execução futura. Exemplos em `data/` (`estado.txt` e `estado_corrompido.txt`, este último para testar a rejeição de arquivos inválidos).
 
 ## Testes
 
