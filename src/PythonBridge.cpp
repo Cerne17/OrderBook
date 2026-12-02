@@ -94,9 +94,6 @@ py::dict agentToPy(const Portfolio& portfolio) {
 py::dict tradeToPy(const Trade& trade) {
     py::dict result;
     result["trade_id"] = trade.id;
-    result["round"] = trade.round;
-    result["buyer_id"] = trade.buyerId;
-    result["seller_id"] = trade.sellerId;
     result["qty"] = trade.qty;
     result["price_minor"] = trade.priceMinor;
     return result;

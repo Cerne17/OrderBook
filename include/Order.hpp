@@ -14,7 +14,6 @@ struct Order {
     Quantity remainingQty = 0;
     std::uint64_t sequence = 0;  // ordem de chegada; desempata preços iguais (FIFO)
 
-    Quantity filledQty() const { return originalQty - remainingQty; }
     bool isFilled() const { return remainingQty == 0; }
 };
 

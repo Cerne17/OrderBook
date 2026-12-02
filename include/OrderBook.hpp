@@ -14,14 +14,6 @@ struct MatchResult {
     Quantity restingQty = 0;             // saldo que ficou no livro
     Quantity selfTradeCancelledQty = 0;  // saldo cancelado por autonegociação
 
-    Quantity executedQty() const {
-        Quantity total = 0;
-        for (const Trade& trade : trades) {
-            total += trade.qty;
-        }
-        return total;
-    }
-
     OrderStatus status() const {
         if (selfTradeCancelledQty > 0) {
             return OrderStatus::SelfTradeCancelled;

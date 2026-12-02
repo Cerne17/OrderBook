@@ -75,8 +75,6 @@ public:
     // Configura o ativo e roda o menu até a opção 0 ou o fim da entrada.
     void run();
 
-    const MarketState& state() const { return state_; }
-
     // Começa um mercado novo com o ativo dado. Lança std::invalid_argument.
     void setAsset(const AssetConfig& asset);
     // Gera um perfil pelo Python e o valida. Lança std::invalid_argument ou BridgeError.

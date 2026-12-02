@@ -12,7 +12,6 @@ using Id = std::int64_t;
 using Bps = std::int64_t;
 using Seed = std::int64_t;
 
-inline constexpr Bps kBpsDenominator = 10000;
 // Limites de entrada. Atenção: kMaxMoney x kMaxQuantity (1e23) NÃO cabe em int64_t, então todo
 // produto preço x quantidade deve passar por checkedMul.
 inline constexpr Money kMaxMoney = 100'000'000'000'000;  // R$ 1 trilhão
