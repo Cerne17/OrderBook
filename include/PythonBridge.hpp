@@ -8,13 +8,47 @@
 #include <pybind11/embed.h>
 
 #include "AgentProfile.hpp"
-#include "BridgeTypes.hpp"
-#include "Trade.hpp"
+#include "MarketState.hpp"
 #include "Types.hpp"
 
-namespace market {
+// Estruturas que cruzam a fronteira C++ <-> Python; cada uma corresponde a um dict do contrato.
 
-// Única porta de entrada para o Python. Converte structs C++ em dicts/listas,
+// generate_profile: ajustes opcionais (vazio = usa o valor sorteado).
+struct ProfileOverrides {
+    std::optional<Bps> buyBiasBps;
+    std::optional<Quantity> maxLot;
+    std::optional<std::int64_t> intervalRounds;
+    std::optional<Bps> priceMarginBps;
+};
+
+// suggest_orders: uma sugestão já validada quanto à forma.
+struct SuggestedOrder {
+    Id agentId = 0;
+    Side side = Side::Buy;
+    Quantity qty = 0;
+    Money priceMinor = 0;
+};
+
+// suggest_orders: sugestões bem-formadas e mensagens das malformadas.
+struct SuggestionBatch {
+    std::vector<SuggestedOrder> orders;
+    std::vector<std::string> malformed;
+};
+
+// compute_report: resultado de um participante.
+struct ParticipantResult {
+    Id participantId = 0;
+    Money equityMinor = 0;
+    Money changeMinor = 0;
+};
+
+struct Report {
+    Quantity volume = 0;
+    std::optional<Money> vwapMinor;
+    std::vector<ParticipantResult> participants;
+};
+
+// Única porta de entrada para o Python. Monta dicts/listas a partir do estado do mercado,
 // chama as três funções do pacote agents e valida rigorosamente o retorno.
 class PythonBridge {
 private:
@@ -22,31 +56,6 @@ private:
     // então module_ (um py::object) morre antes de o interpretador finalizar.
     pybind11::scoped_interpreter interpreter_;
     pybind11::module_ module_;
-
-    template <typename... Args>
-    pybind11::object invoke(const std::string& function, Args&&... args);
-
-    static pybind11::object toPy(const std::optional<std::int64_t>& value);
-    static pybind11::dict toPy(const ProfileOverrides& overrides);
-    static pybind11::dict toPy(const AgentProfile& profile);
-    static pybind11::dict toPy(const RoundContext& context);
-    static pybind11::dict toPy(const AgentSnapshot& agent);
-    static pybind11::dict toPy(const Trade& trade);
-    static pybind11::dict toPy(const PortfolioSnapshot& portfolio);
-
-    static AgentProfile parseProfile(const pybind11::handle& result, AgentStyle style, Seed seed);
-    static SuggestedOrder parseSuggestion(const pybind11::handle& item, const std::string& where);
-    static Report parseReport(const pybind11::handle& result);
-
-    static pybind11::dict requireDict(const pybind11::handle& value, const std::string& where);
-    static pybind11::list requireList(const pybind11::handle& value, const std::string& where);
-    static std::int64_t requireInt(const pybind11::dict& source, const std::string& key,
-                                   std::int64_t min, std::int64_t max, const std::string& where);
-    static std::optional<std::int64_t> optionalInt(const pybind11::dict& source,
-                                                   const std::string& key, std::int64_t min,
-                                                   std::int64_t max, const std::string& where);
-    static std::string requireStr(const pybind11::dict& source, const std::string& key,
-                                  const std::string& where);
 
 public:
     // Inicia o interpretador, coloca moduleDir no sys.path e importa o módulo.
@@ -56,12 +65,9 @@ public:
     PythonBridge& operator=(const PythonBridge& other) = delete;
 
     AgentProfile generateProfile(AgentStyle style, const ProfileOverrides& overrides, Seed seed);
-    // Falha global (exceção ou retorno que não é lista) lança BridgeError;
-    // itens malformados vão para SuggestionBatch::malformed.
-    SuggestionBatch suggestOrders(const RoundContext& context,
-                                  const std::vector<AgentSnapshot>& agents, Seed seed);
-    Report computeReport(const std::vector<Trade>& trades,
-                         const std::vector<PortfolioSnapshot>& portfolios, Money lastPriceMinor);
+    // Sugere ordens para todos os agentes de `state` na rodada `round`. Falha global (exceção
+    // ou retorno que não é lista) lança BridgeError; itens malformados vão para `malformed`.
+    SuggestionBatch suggestOrders(const MarketState& state, std::int64_t round, Seed seed);
+    // Relatório de todos os participantes de `state`, avaliados ao preço de mercado atual.
+    Report computeReport(const MarketState& state);
 };
-
-}  // namespace market

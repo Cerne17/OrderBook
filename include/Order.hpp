@@ -4,8 +4,6 @@
 
 #include "Types.hpp"
 
-namespace market {
-
 // Ordem limitada. Só ordens com saldo pendente ficam no livro.
 struct Order {
     Id id = 0;
@@ -20,4 +18,3 @@ struct Order {
     bool isFilled() const { return remainingQty == 0; }
 };
 
-}  // namespace market

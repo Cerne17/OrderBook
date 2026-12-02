@@ -4,8 +4,6 @@
 
 #include "Types.hpp"
 
-namespace market {
-
 // Negócio executado. O preço é sempre o da ordem que já estava no livro.
 struct Trade {
     Id id = 0;
@@ -19,4 +17,3 @@ struct Trade {
     Money priceMinor = 0;
 };
 
-}  // namespace market

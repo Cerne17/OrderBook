@@ -34,7 +34,7 @@ Simulador de um mercado com **um único ativo**, organizado em torno de um livro
 | `Portfolio`     | Guarda o saldo e a posição no ativo de um participante.                 |
 | `PythonBridge`  | Inicializa o interpretador embarcado e converte dados entre C++ e Python. |
 | `StateFile`     | Lê e grava o estado do mercado em arquivo TXT.                          |
-| `ConsoleInput`  | Leitura e validação das entradas do menu.                               |
+| `ConsoleInput`  | Funções de leitura e validação das entradas do menu.                    |
 
 ### Módulo Python (`python/agents/`)
 
@@ -42,13 +42,11 @@ O C++ envia e recebe apenas `dict`s; validação e lógica dos agentes ficam em 
 
 | Módulo          | Conteúdo                                                                 |
 |-----------------|--------------------------------------------------------------------------|
-| `__init__.py`   | `generate_profile(style, overrides, seed)` e exportações do pacote.      |
-| `profile.py`    | `Profile`: perfil imutável e sempre válido de um agente.                 |
-| `styles.py`     | Estilos `Conservador`, `Moderado`, `Agressivo` e `StyleRegistry`.        |
-| `validation.py` | `Side` e `FieldReader`: validação dos dados vindos do C++.               |
-| `market.py`     | `MarketContext`, `AgentView` e `Suggestion`.                             |
-| `suggester.py`  | `OrderSuggester`: decide a ordem de cada agente (`suggest_orders`).      |
-| `report.py`     | `ReportCalculator`: relatório final (`compute_report`).                  |
+| `__init__.py`   | Exporta apenas as três funções públicas do pacote.                       |
+| `styles.py`     | Faixas dos estilos, `read_profile` e `generate_profile`.                 |
+| `suggester.py`  | `suggest_orders(context, agents, seed=None)`.                            |
+| `report.py`     | `compute_report(trades, portfolios, last_price_minor=None)`.             |
+| `validation.py` | Funções de validação dos dados vindos do C++.                            |
 
 #### Perfil de agente
 
@@ -133,4 +131,4 @@ pytest tests/python/   # alternativa para os testes Python
 - **Python embarcado em vez de processo externo:** o interpretador roda no mesmo processo, via `pybind11/embed.h`; os dados cruzam a fronteira como `dict`s, sem serialização em texto nem `system()`/`pipe()`.
 - **Validação na fronteira:** tudo o que vem do C++ é validado em Python (`FieldReader`, `Profile`), com `TypeError`/`ValueError` em caso de dado inválido.
 - **Reprodutibilidade:** perfis são sorteados com semente explícita; a mesma semente gera o mesmo perfil.
-- **Estratégias por estilo (padrão Strategy):** novos estilos entram em `styles.py` sem alterar o restante.
+- **Estilos como tabela de faixas:** novos estilos entram na tabela `STYLES` de `styles.py` sem alterar o restante.

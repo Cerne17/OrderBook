@@ -7,23 +7,26 @@
 
 #include "Errors.hpp"
 
-namespace market {
+namespace {
 
-std::string ConsoleInput::readLine(const std::string& prompt) {
-    out_ << prompt << std::flush;
+// Imprime o prompt, lê uma linha e remove espaços das pontas.
+std::string readLine(std::istream& in, std::ostream& out, const std::string& prompt) {
+    out << prompt << std::flush;
     std::string line;
-    if (!std::getline(in_, line)) {
-        out_ << '\n';
+    if (!std::getline(in, line)) {
+        out << '\n';
         throw InputClosedError("entrada encerrada");
     }
     return trim(line);
 }
 
-void ConsoleInput::complain(const std::string& message) {
-    out_ << "  ! " << message << '\n';
+void complain(std::ostream& out, const std::string& message) {
+    out << "  ! " << message << '\n';
 }
 
-std::optional<std::int64_t> ConsoleInput::parseInt(const std::string& text) {
+}  // namespace
+
+std::optional<std::int64_t> parseInt(const std::string& text) {
     std::istringstream stream(text);
     std::int64_t value = 0;
     char extra = 0;
@@ -35,7 +38,7 @@ std::optional<std::int64_t> ConsoleInput::parseInt(const std::string& text) {
     return value;
 }
 
-std::optional<Money> ConsoleInput::parseMoney(const std::string& text) {
+std::optional<Money> parseMoney(const std::string& text) {
     const std::size_t separator = text.find_first_of(".,");
     const std::string whole = text.substr(0, separator);
     const std::string fraction = separator == std::string::npos ? "" : text.substr(separator + 1);
@@ -62,20 +65,22 @@ std::optional<Money> ConsoleInput::parseMoney(const std::string& text) {
     return std::stoll(whole) * 100 + cents;
 }
 
-std::int64_t ConsoleInput::readInt(const std::string& prompt, std::int64_t min, std::int64_t max) {
+std::int64_t readInt(std::istream& in, std::ostream& out, const std::string& prompt,
+                     std::int64_t min, std::int64_t max) {
     while (true) {
-        const std::optional<std::int64_t> value = parseInt(readLine(prompt));
+        const std::optional<std::int64_t> value = parseInt(readLine(in, out, prompt));
         if (value && *value >= min && *value <= max) {
             return *value;
         }
-        complain("digite um inteiro entre " + std::to_string(min) + " e " + std::to_string(max));
+        complain(out, "digite um inteiro entre " + std::to_string(min) + " e " + std::to_string(max));
     }
 }
 
-std::optional<std::int64_t> ConsoleInput::readOptionalInt(const std::string& prompt,
-                                                          std::int64_t min, std::int64_t max) {
+std::optional<std::int64_t> readOptionalInt(std::istream& in, std::ostream& out,
+                                            const std::string& prompt, std::int64_t min,
+                                            std::int64_t max) {
     while (true) {
-        const std::string line = readLine(prompt);
+        const std::string line = readLine(in, out, prompt);
         if (line.empty()) {
             return std::nullopt;
         }
@@ -83,68 +88,70 @@ std::optional<std::int64_t> ConsoleInput::readOptionalInt(const std::string& pro
         if (value && *value >= min && *value <= max) {
             return value;
         }
-        complain("digite um inteiro entre " + std::to_string(min) + " e " + std::to_string(max) +
+        complain(out, "digite um inteiro entre " + std::to_string(min) + " e " + std::to_string(max) +
                  ", ou deixe vazio");
     }
 }
 
-Money ConsoleInput::readMoney(const std::string& prompt, Money min, Money max) {
+Money readMoney(std::istream& in, std::ostream& out, const std::string& prompt, Money min,
+                Money max) {
     while (true) {
-        const std::optional<Money> value = parseMoney(readLine(prompt));
+        const std::optional<Money> value = parseMoney(readLine(in, out, prompt));
         if (value && *value >= min && *value <= max) {
             return *value;
         }
-        complain("digite um valor em reais entre " + formatMoney(min) + " e " + formatMoney(max) +
+        complain(out, "digite um valor em reais entre " + formatMoney(min) + " e " + formatMoney(max) +
                  " (ex.: 30,05)");
     }
 }
 
-Side ConsoleInput::readSide(const std::string& prompt) {
+Side readSide(std::istream& in, std::ostream& out, const std::string& prompt) {
     while (true) {
-        const std::optional<Side> side = parseSide(readLine(prompt));
+        const std::optional<Side> side = parseSide(readLine(in, out, prompt));
         if (side) {
             return *side;
         }
-        complain("digite BUY (C) ou SELL (V)");
+        complain(out, "digite BUY (C) ou SELL (V)");
     }
 }
 
-AgentStyle ConsoleInput::readStyle(const std::string& prompt) {
+AgentStyle readStyle(std::istream& in, std::ostream& out, const std::string& prompt) {
     while (true) {
-        const std::optional<AgentStyle> style = parseStyle(readLine(prompt));
+        const std::optional<AgentStyle> style = parseStyle(readLine(in, out, prompt));
         if (style) {
             return *style;
         }
-        complain("digite conservador (1), moderado (2) ou agressivo (3)");
+        complain(out, "digite conservador (1), moderado (2) ou agressivo (3)");
     }
 }
 
-bool ConsoleInput::readYesNo(const std::string& prompt) {
+bool readYesNo(std::istream& in, std::ostream& out, const std::string& prompt) {
     while (true) {
-        const std::string answer = toLower(readLine(prompt));
+        const std::string answer = toLower(readLine(in, out, prompt));
         if (answer == "s" || answer == "sim") {
             return true;
         }
         if (answer == "n" || answer == "nao" || answer == "não") {
             return false;
         }
-        complain("responda s ou n");
+        complain(out, "responda s ou n");
     }
 }
 
-std::string ConsoleInput::readNonEmpty(const std::string& prompt, std::size_t maxLength) {
+std::string readNonEmpty(std::istream& in, std::ostream& out, const std::string& prompt,
+                         std::size_t maxLength) {
     while (true) {
-        const std::string line = readLine(prompt);
+        const std::string line = readLine(in, out, prompt);
         if (!line.empty() && line.size() <= maxLength) {
             return line;
         }
-        complain("digite um texto de 1 a " + std::to_string(maxLength) + " caracteres");
+        complain(out, "digite um texto de 1 a " + std::to_string(maxLength) + " caracteres");
     }
 }
 
-std::string ConsoleInput::readWithDefault(const std::string& prompt, const std::string& fallback) {
-    const std::string line = readLine(prompt);
+std::string readWithDefault(std::istream& in, std::ostream& out, const std::string& prompt,
+                            const std::string& fallback) {
+    const std::string line = readLine(in, out, prompt);
     return line.empty() ? fallback : line;
 }
 
-}  // namespace market

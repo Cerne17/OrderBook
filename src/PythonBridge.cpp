@@ -1,15 +1,15 @@
 #include "PythonBridge.hpp"
 
 #include <limits>
+#include <stdexcept>
 #include <utility>
 
 #include "Errors.hpp"
 
 namespace py = pybind11;
 
-namespace market {
-
 namespace {
+
 constexpr std::int64_t kInt64Min = std::numeric_limits<std::int64_t>::min();
 constexpr std::int64_t kInt64Max = std::numeric_limits<std::int64_t>::max();
 
@@ -33,42 +33,18 @@ std::string toStdString(const py::handle& value, const std::string& where) {
 std::string typeName(const py::handle& value) {
     return toStdString(py::str(py::type::of(value).attr("__name__")), "tipo");
 }
-}  // namespace
-
-PythonBridge::PythonBridge(const std::string& moduleDir, const std::string& moduleName) {
-    try {
-        // insert(0, ...) garante que o nosso arquivo tem prioridade sobre
-        // qualquer pacote instalado com o mesmo nome.
-        py::module_::import("sys").attr("path").attr("insert")(0, moduleDir);
-        module_ = py::module_::import(moduleName.c_str());
-    } catch (const py::error_already_set& error) {
-        throw BridgeError("não foi possível importar '" + moduleName + "' de '" + moduleDir +
-                          "': " + firstLine(error.what()));
-    }
-}
-
-template <typename... Args>
-py::object PythonBridge::invoke(const std::string& function, Args&&... args) {
-    try {
-        return module_.attr(function.c_str())(std::forward<Args>(args)...);
-    } catch (const py::error_already_set& error) {
-        throw BridgeError("erro em " + function + ": " + firstLine(error.what()));
-    } catch (const py::cast_error& error) {
-        throw BridgeError("conversão para " + function + " falhou: " + firstLine(error.what()));
-    }
-}
 
 // -----------------------------------------------------------------------------
 // C++ -> Python
 // -----------------------------------------------------------------------------
-py::object PythonBridge::toPy(const std::optional<std::int64_t>& value) {
+py::object toPy(const std::optional<std::int64_t>& value) {
     if (!value) {
         return py::none();
     }
     return py::int_(*value);
 }
 
-py::dict PythonBridge::toPy(const ProfileOverrides& overrides) {
+py::dict toPy(const ProfileOverrides& overrides) {
     py::dict result;
     if (overrides.buyBiasBps) {
         result["buy_bias_bps"] = *overrides.buyBiasBps;
@@ -85,7 +61,7 @@ py::dict PythonBridge::toPy(const ProfileOverrides& overrides) {
     return result;
 }
 
-py::dict PythonBridge::toPy(const AgentProfile& profile) {
+py::dict toPy(const AgentProfile& profile) {
     py::dict result;
     result["buy_bias_bps"] = profile.buyBiasBps;
     result["max_lot"] = profile.maxLot;
@@ -94,28 +70,28 @@ py::dict PythonBridge::toPy(const AgentProfile& profile) {
     return result;
 }
 
-py::dict PythonBridge::toPy(const RoundContext& context) {
+py::dict contextToPy(const MarketState& state, std::int64_t round) {
     py::dict result;
-    result["round"] = context.round;
-    result["ticker"] = context.ticker;
-    result["reference_price_minor"] = context.referencePriceMinor;
-    result["last_price_minor"] = toPy(context.lastPriceMinor);
-    result["tick_size_minor"] = context.tickSizeMinor;
-    result["best_bid_minor"] = toPy(context.bestBidMinor);
-    result["best_ask_minor"] = toPy(context.bestAskMinor);
+    result["round"] = round;
+    result["ticker"] = state.asset.ticker;
+    result["reference_price_minor"] = state.asset.referencePriceMinor;
+    result["last_price_minor"] = toPy(state.lastPriceMinor);
+    result["tick_size_minor"] = state.asset.tickSizeMinor;
+    result["best_bid_minor"] = toPy(state.book.bestBid());
+    result["best_ask_minor"] = toPy(state.book.bestAsk());
     return result;
 }
 
-py::dict PythonBridge::toPy(const AgentSnapshot& agent) {
+py::dict agentToPy(const Portfolio& portfolio) {
     py::dict result;
-    result["agent_id"] = agent.agentId;
-    result["profile"] = toPy(agent.profile);
-    result["cash_free_minor"] = agent.cashFreeMinor;
-    result["shares_free"] = agent.sharesFree;
+    result["agent_id"] = portfolio.id();
+    result["profile"] = toPy(portfolio.profile());
+    result["cash_free_minor"] = portfolio.holdings().cashFree;
+    result["shares_free"] = portfolio.holdings().sharesFree;
     return result;
 }
 
-py::dict PythonBridge::toPy(const Trade& trade) {
+py::dict tradeToPy(const Trade& trade) {
     py::dict result;
     result["trade_id"] = trade.id;
     result["round"] = trade.round;
@@ -126,37 +102,34 @@ py::dict PythonBridge::toPy(const Trade& trade) {
     return result;
 }
 
-py::dict PythonBridge::toPy(const PortfolioSnapshot& portfolio) {
+py::dict portfolioToPy(const Portfolio& portfolio) {
     py::dict result;
-    result["participant_id"] = portfolio.participantId;
-    result["cash_total_minor"] = portfolio.cashTotalMinor;
-    result["shares_total"] = portfolio.sharesTotal;
-    result["initial_equity_minor"] = portfolio.initialEquityMinor;
+    result["participant_id"] = portfolio.id();
+    result["cash_total_minor"] = portfolio.cashTotal();
+    result["shares_total"] = portfolio.sharesTotal();
+    result["initial_equity_minor"] = portfolio.initialEquity();
     return result;
 }
 
 // -----------------------------------------------------------------------------
 // Python -> C++: validação de forma
 // -----------------------------------------------------------------------------
-py::dict PythonBridge::requireDict(const py::handle& value, const std::string& where) {
+py::dict requireDict(const py::handle& value, const std::string& where) {
     if (!py::isinstance<py::dict>(value)) {
-        throw BridgeError(where + ": esperado dict, recebido " +
-                          typeName(value));
+        throw BridgeError(where + ": esperado dict, recebido " + typeName(value));
     }
     return py::reinterpret_borrow<py::dict>(value);
 }
 
-py::list PythonBridge::requireList(const py::handle& value, const std::string& where) {
+py::list requireList(const py::handle& value, const std::string& where) {
     if (!py::isinstance<py::list>(value)) {
-        throw BridgeError(where + ": esperado list, recebido " +
-                          typeName(value));
+        throw BridgeError(where + ": esperado list, recebido " + typeName(value));
     }
     return py::reinterpret_borrow<py::list>(value);
 }
 
-std::int64_t PythonBridge::requireInt(const py::dict& source, const std::string& key,
-                                      std::int64_t min, std::int64_t max,
-                                      const std::string& where) {
+std::int64_t requireInt(const py::dict& source, const std::string& key, std::int64_t min,
+                        std::int64_t max, const std::string& where) {
     if (!source.contains(key)) {
         throw BridgeError(where + ": chave ausente '" + key + "'");
     }
@@ -178,9 +151,9 @@ std::int64_t PythonBridge::requireInt(const py::dict& source, const std::string&
     return result;
 }
 
-std::optional<std::int64_t> PythonBridge::optionalInt(const py::dict& source,
-                                                      const std::string& key, std::int64_t min,
-                                                      std::int64_t max, const std::string& where) {
+std::optional<std::int64_t> optionalInt(const py::dict& source, const std::string& key,
+                                        std::int64_t min, std::int64_t max,
+                                        const std::string& where) {
     if (!source.contains(key)) {
         throw BridgeError(where + ": chave ausente '" + key + "'");
     }
@@ -190,8 +163,7 @@ std::optional<std::int64_t> PythonBridge::optionalInt(const py::dict& source,
     return requireInt(source, key, min, max, where);
 }
 
-std::string PythonBridge::requireStr(const py::dict& source, const std::string& key,
-                                     const std::string& where) {
+std::string requireStr(const py::dict& source, const std::string& key, const std::string& where) {
     if (!source.contains(key)) {
         throw BridgeError(where + ": chave ausente '" + key + "'");
     }
@@ -202,7 +174,7 @@ std::string PythonBridge::requireStr(const py::dict& source, const std::string& 
     return toStdString(value, where + "." + key);
 }
 
-AgentProfile PythonBridge::parseProfile(const py::handle& result, AgentStyle style, Seed seed) {
+AgentProfile parseProfile(const py::handle& result, AgentStyle style, Seed seed) {
     const std::string where = "generate_profile";
     const py::dict data = requireDict(result, where);
     AgentProfile profile;
@@ -214,13 +186,13 @@ AgentProfile PythonBridge::parseProfile(const py::handle& result, AgentStyle sty
     profile.priceMarginBps = requireInt(data, "price_margin_bps", 0, 1000, where);
     try {
         profile.validate();
-    } catch (const ValidationError& error) {
+    } catch (const std::invalid_argument& error) {
         throw BridgeError(where + ": perfil inválido: " + error.what());
     }
     return profile;
 }
 
-SuggestedOrder PythonBridge::parseSuggestion(const py::handle& item, const std::string& where) {
+SuggestedOrder parseSuggestion(const py::handle& item, const std::string& where) {
     const py::dict data = requireDict(item, where);
     // O contrato é estrito: só "BUY" ou "SELL" (parseSide aceitaria "compra").
     const std::string side = requireStr(data, "side", where);
@@ -235,7 +207,7 @@ SuggestedOrder PythonBridge::parseSuggestion(const py::handle& item, const std::
     return order;
 }
 
-Report PythonBridge::parseReport(const py::handle& result) {
+Report parseReport(const py::handle& result) {
     const std::string where = "compute_report";
     const py::dict data = requireDict(result, where);
     Report report;
@@ -260,22 +232,49 @@ Report PythonBridge::parseReport(const py::handle& result) {
     return report;
 }
 
-// -----------------------------------------------------------------------------
-// API pública
-// -----------------------------------------------------------------------------
+}  // namespace
+
+PythonBridge::PythonBridge(const std::string& moduleDir, const std::string& moduleName) {
+    try {
+        // insert(0, ...) garante que o nosso arquivo tem prioridade sobre
+        // qualquer pacote instalado com o mesmo nome.
+        py::module_::import("sys").attr("path").attr("insert")(0, moduleDir);
+        module_ = py::module_::import(moduleName.c_str());
+    } catch (const py::error_already_set& error) {
+        throw BridgeError("não foi possível importar '" + moduleName + "' de '" + moduleDir +
+                          "': " + firstLine(error.what()));
+    }
+}
+
 AgentProfile PythonBridge::generateProfile(AgentStyle style, const ProfileOverrides& overrides,
                                            Seed seed) {
-    const py::object result = invoke("generate_profile", toString(style), toPy(overrides), seed);
+    py::object result;
+    try {
+        result = module_.attr("generate_profile")(toString(style), toPy(overrides), seed);
+    } catch (const py::error_already_set& error) {
+        throw BridgeError("erro em generate_profile: " + firstLine(error.what()));
+    } catch (const py::cast_error& error) {
+        throw BridgeError("conversão para generate_profile falhou: " + firstLine(error.what()));
+    }
     return parseProfile(result, style, seed);
 }
 
-SuggestionBatch PythonBridge::suggestOrders(const RoundContext& context,
-                                            const std::vector<AgentSnapshot>& agents, Seed seed) {
-    py::list agentList;
-    for (const AgentSnapshot& agent : agents) {
-        agentList.append(toPy(agent));
+SuggestionBatch PythonBridge::suggestOrders(const MarketState& state, std::int64_t round,
+                                            Seed seed) {
+    py::list agents;
+    for (const Portfolio& portfolio : state.portfolios) {
+        if (portfolio.isAgent()) {
+            agents.append(agentToPy(portfolio));
+        }
     }
-    const py::object result = invoke("suggest_orders", toPy(context), agentList, seed);
+    py::object result;
+    try {
+        result = module_.attr("suggest_orders")(contextToPy(state, round), agents, seed);
+    } catch (const py::error_already_set& error) {
+        throw BridgeError("erro em suggest_orders: " + firstLine(error.what()));
+    } catch (const py::cast_error& error) {
+        throw BridgeError("conversão para suggest_orders falhou: " + firstLine(error.what()));
+    }
     const py::list items = requireList(result, "suggest_orders");  // falha global
 
     SuggestionBatch batch;
@@ -290,30 +289,33 @@ SuggestionBatch PythonBridge::suggestOrders(const RoundContext& context,
     return batch;
 }
 
-Report PythonBridge::computeReport(const std::vector<Trade>& trades,
-                                   const std::vector<PortfolioSnapshot>& portfolios,
-                                   Money lastPriceMinor) {
-    py::list tradeList;
-    for (const Trade& trade : trades) {
-        tradeList.append(toPy(trade));
+Report PythonBridge::computeReport(const MarketState& state) {
+    py::list trades;
+    for (const Trade& trade : state.trades) {
+        trades.append(tradeToPy(trade));
     }
-    py::list portfolioList;
-    for (const PortfolioSnapshot& portfolio : portfolios) {
-        portfolioList.append(toPy(portfolio));
+    py::list portfolios;
+    for (const Portfolio& portfolio : state.portfolios) {
+        portfolios.append(portfolioToPy(portfolio));
     }
-    const py::object result = invoke("compute_report", tradeList, portfolioList, lastPriceMinor);
+    py::object result;
+    try {
+        result = module_.attr("compute_report")(trades, portfolios, state.markPrice());
+    } catch (const py::error_already_set& error) {
+        throw BridgeError("erro em compute_report: " + firstLine(error.what()));
+    } catch (const py::cast_error& error) {
+        throw BridgeError("conversão para compute_report falhou: " + firstLine(error.what()));
+    }
     Report report = parseReport(result);
 
     // Identidades: um resultado por carteira enviada, na mesma ordem.
-    if (report.participants.size() != portfolios.size()) {
+    if (report.participants.size() != state.portfolios.size()) {
         throw BridgeError("compute_report: número de participantes diferente do enviado");
     }
-    for (std::size_t i = 0; i < portfolios.size(); ++i) {
-        if (report.participants[i].participantId != portfolios[i].participantId) {
+    for (std::size_t i = 0; i < state.portfolios.size(); ++i) {
+        if (report.participants[i].participantId != state.portfolios[i].id()) {
             throw BridgeError("compute_report: participantes fora de ordem ou desconhecidos");
         }
     }
     return report;
 }
-
-}  // namespace market

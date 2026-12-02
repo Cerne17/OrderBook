@@ -2,49 +2,14 @@
 
 #include <stdexcept>
 
-namespace market {
-
-class MarketError : public std::runtime_error 
-{
+// Falha na ponte com o Python: import, chamada ou retorno fora do contrato.
+class BridgeError : public std::runtime_error {
 public:
     using std::runtime_error::runtime_error;
 };
 
-// Erros que podem acontecer no simulador de Mercado
-class ValidationError : public MarketError 
-{
+// Fim da entrada do usuário (EOF) durante uma leitura.
+class InputClosedError : public std::runtime_error {
 public:
-    using MarketError::MarketError;
+    using std::runtime_error::runtime_error;
 };
-
-class NotFoundError : public MarketError 
-{
-public:
-    using MarketError::MarketError;
-};
-
-class InsufficientResourcesError : public MarketError 
-{
-public:
-    using MarketError::MarketError;
-};
-
-class BridgeError : public MarketError 
-{
-public:
-    using MarketError::MarketError;
-};
-
-class StateFileError : public MarketError 
-{
-public:
-    using MarketError::MarketError;
-};
-
-class InputClosedError : public MarketError 
-{
-public:
-    using MarketError::MarketError;
-};
-
-}

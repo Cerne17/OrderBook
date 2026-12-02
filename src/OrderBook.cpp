@@ -2,11 +2,8 @@
 
 #include <algorithm>
 #include <set>
+#include <stdexcept>
 #include <string>
-
-#include "Errors.hpp"
-
-namespace market {
 
 bool OrderBook::hasPriority(const Order& a, const Order& b) {
     if (a.priceMinor != b.priceMinor) {
@@ -47,13 +44,13 @@ Trade OrderBook::makeTrade(const Order& incoming, const Order& resting, Quantity
 
 MatchResult OrderBook::submit(Order incoming, std::int64_t round, Id& nextTradeId) {
     if (incoming.originalQty <= 0 || incoming.remainingQty != incoming.originalQty) {
-        throw ValidationError("ordem nova deve ter quantidade positiva e sem execuções");
+        throw std::invalid_argument("ordem nova deve ter quantidade positiva e sem execuções");
     }
     if (incoming.priceMinor <= 0) {
-        throw ValidationError("preço da ordem deve ser positivo");
+        throw std::invalid_argument("preço da ordem deve ser positivo");
     }
     if (contains(incoming.id)) {
-        throw ValidationError("ordem " + std::to_string(incoming.id) + " já está no livro");
+        throw std::invalid_argument("ordem " + std::to_string(incoming.id) + " já está no livro");
     }
 
     incoming.sequence = nextSequence_++;
@@ -93,24 +90,30 @@ Order OrderBook::cancel(Id orderId) {
             return removed;
         }
     }
-    throw NotFoundError("ordem aberta " + std::to_string(orderId) + " não encontrada");
+    throw std::out_of_range("ordem aberta " + std::to_string(orderId) + " não encontrada");
 }
 
-bool OrderBook::contains(Id orderId) const {
-    const auto matches = [orderId](const Order& order) { return order.id == orderId; };
-    return std::any_of(bids_.begin(), bids_.end(), matches) ||
-           std::any_of(asks_.begin(), asks_.end(), matches);
-}
-
-const Order& OrderBook::find(Id orderId) const {
+const Order* OrderBook::findOrder(Id orderId) const {
     for (const std::vector<Order>* book : {&bids_, &asks_}) {
         for (const Order& order : *book) {
             if (order.id == orderId) {
-                return order;
+                return &order;
             }
         }
     }
-    throw NotFoundError("ordem aberta " + std::to_string(orderId) + " não encontrada");
+    return nullptr;
+}
+
+bool OrderBook::contains(Id orderId) const {
+    return findOrder(orderId) != nullptr;
+}
+
+const Order& OrderBook::find(Id orderId) const {
+    const Order* order = findOrder(orderId);
+    if (order == nullptr) {
+        throw std::out_of_range("ordem aberta " + std::to_string(orderId) + " não encontrada");
+    }
+    return *order;
 }
 
 std::optional<Money> OrderBook::bestBid() const {
@@ -156,7 +159,7 @@ Quantity OrderBook::reservedSharesOf(Id participantId) const {
 
 void OrderBook::requireConsistent() const {
     if (!bids_.empty() && !asks_.empty() && bids_.front().priceMinor >= asks_.front().priceMinor) {
-        throw ValidationError("livro cruzado: melhor compra >= melhor venda");
+        throw std::invalid_argument("livro cruzado: melhor compra >= melhor venda");
     }
 }
 
@@ -166,16 +169,16 @@ void OrderBook::restore(const std::vector<Order>& orders, std::uint64_t nextSequ
     for (const Order& order : orders) {
         const std::string label = "ordem " + std::to_string(order.id);
         if (order.id <= 0 || order.participantId <= 0 || order.priceMinor <= 0) {
-            throw ValidationError(label + ": ID, participante e preço devem ser positivos");
+            throw std::invalid_argument(label + ": ID, participante e preço devem ser positivos");
         }
         if (order.remainingQty <= 0 || order.remainingQty > order.originalQty) {
-            throw ValidationError(label + ": saldo pendente inválido");
+            throw std::invalid_argument(label + ": saldo pendente inválido");
         }
         if (order.sequence == 0 || order.sequence >= nextSequence) {
-            throw ValidationError(label + ": sequência fora do contador");
+            throw std::invalid_argument(label + ": sequência fora do contador");
         }
         if (!ids.insert(order.id).second || !sequences.insert(order.sequence).second) {
-            throw ValidationError(label + ": ID ou sequência repetidos");
+            throw std::invalid_argument(label + ": ID ou sequência repetidos");
         }
     }
 
@@ -188,4 +191,3 @@ void OrderBook::restore(const std::vector<Order>& orders, std::uint64_t nextSequ
     *this = std::move(rebuilt);
 }
 
-}  // namespace market

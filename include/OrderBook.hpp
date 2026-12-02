@@ -8,8 +8,6 @@
 #include "Trade.hpp"
 #include "Types.hpp"
 
-namespace market {
-
 // Resultado de submeter uma ordem ao livro.
 struct MatchResult {
     std::vector<Trade> trades;
@@ -51,6 +49,8 @@ private:
     static Trade makeTrade(const Order& incoming, const Order& resting, Quantity qty,
                            std::int64_t round, Id tradeId);
     void requireConsistent() const;
+    // Procura a ordem aberta nos dois lados; nullptr se não existir.
+    const Order* findOrder(Id orderId) const;
 
 public:
     OrderBook() = default;
@@ -58,10 +58,10 @@ public:
     // Atribui a sequência, casa contra o lado oposto e insere o saldo restante.
     // Se o topo oposto for do mesmo participante, cancela o saldo restante.
     MatchResult submit(Order incoming, std::int64_t round, Id& nextTradeId);
-    // Remove a ordem e devolve como estava. Lança NotFoundError.
+    // Remove a ordem e devolve como estava. Lança std::out_of_range.
     Order cancel(Id orderId);
     bool contains(Id orderId) const;
-    // Lança NotFoundError.
+    // Lança std::out_of_range.
     const Order& find(Id orderId) const;
 
     std::optional<Money> bestBid() const;
@@ -79,4 +79,3 @@ public:
     void restore(const std::vector<Order>& orders, std::uint64_t nextSequence);
 };
 
-}  // namespace market

@@ -6,8 +6,6 @@
 #include "AgentProfile.hpp"
 #include "Types.hpp"
 
-namespace market {
-
 // Saldos de um participante. "Reservado" é o que está preso em ordens abertas.
 struct Holdings {
     Money cashFree = 0;
@@ -17,7 +15,7 @@ struct Holdings {
 };
 
 // Carteira e dados cadastrais de um participante (manual ou agente).
-// O tipo é derivado da presença do perfil: agente tem perfil, manual não.
+// Agente tem perfil; participante manual não.
 class Portfolio {
 private:
     Id id_;
@@ -35,9 +33,6 @@ public:
 
     Id id() const { return id_; }
     const std::string& name() const { return name_; }
-    ParticipantType type() const {
-        return profile_ ? ParticipantType::Agent : ParticipantType::Manual;
-    }
     bool isAgent() const { return profile_.has_value(); }
     const AgentProfile& profile() const;
     const Holdings& holdings() const { return holdings_; }
@@ -46,10 +41,10 @@ public:
     Money initialEquity() const { return initialEquity_; }
     Money equityAt(Money priceMinor) const;
 
-    // Compra: reserva caixa (qty x limite). Lança InsufficientResourcesError.
+    // Compra: reserva caixa (qty x limite). Lança std::overflow_error se faltar saldo.
     void reserveCash(Money amount);
     void releaseCash(Money amount);
-    // Venda: reserva ações. Lança InsufficientResourcesError.
+    // Venda: reserva ações. Lança std::overflow_error se faltar saldo.
     void reserveShares(Quantity qty);
     void releaseShares(Quantity qty);
 
@@ -60,4 +55,3 @@ public:
     void settleSell(Quantity qty, Money tradePrice);
 };
 
-}  // namespace market

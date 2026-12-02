@@ -3,25 +3,23 @@
 #include <algorithm>
 #include <cctype>
 #include <set>
-
-#include "Errors.hpp"
-
-namespace market {
+#include <stdexcept>
+#include <utility>
 
 void AssetConfig::validate() const {
     if (ticker.empty() || ticker.size() > 12 ||
         !std::all_of(ticker.begin(), ticker.end(),
                      [](unsigned char c) { return std::isalnum(c) != 0; })) {
-        throw ValidationError("ticker deve ter de 1 a 12 letras ou dígitos");
+        throw std::invalid_argument("ticker deve ter de 1 a 12 letras ou dígitos");
     }
     if (tickSizeMinor <= 0 || tickSizeMinor > kMaxMoney) {
-        throw ValidationError("incremento mínimo deve ser positivo");
+        throw std::invalid_argument("incremento mínimo deve ser positivo");
     }
     if (referencePriceMinor <= 0 || referencePriceMinor > kMaxMoney) {
-        throw ValidationError("preço de referência deve ser positivo");
+        throw std::invalid_argument("preço de referência deve ser positivo");
     }
     if (!isOnTick(referencePriceMinor)) {
-        throw ValidationError("preço de referência deve ser múltiplo do incremento mínimo");
+        throw std::invalid_argument("preço de referência deve ser múltiplo do incremento mínimo");
     }
 }
 
@@ -31,12 +29,7 @@ bool MarketState::hasPortfolio(Id id) const {
 }
 
 Portfolio& MarketState::requirePortfolio(Id id) {
-    for (Portfolio& portfolio : portfolios) {
-        if (portfolio.id() == id) {
-            return portfolio;
-        }
-    }
-    throw NotFoundError("participante " + std::to_string(id) + " não encontrado");
+    return const_cast<Portfolio&>(std::as_const(*this).requirePortfolio(id));
 }
 
 const Portfolio& MarketState::requirePortfolio(Id id) const {
@@ -45,107 +38,131 @@ const Portfolio& MarketState::requirePortfolio(Id id) const {
             return portfolio;
         }
     }
-    throw NotFoundError("participante " + std::to_string(id) + " não encontrado");
+    throw std::out_of_range("participante " + std::to_string(id) + " não encontrado");
 }
+
+namespace {
+
+void checkCounters(const MarketState& state) {
+    if (state.round < 0 || state.nextParticipantId < 1 || state.nextOrderId < 1 ||
+        state.nextTradeId < 1 || state.lastRoundsSeed < 0 || state.lastRoundsSeed > kMaxSeed) {
+        throw std::invalid_argument("contadores inválidos");
+    }
+}
+
+// Confere os IDs dos participantes e devolve o conjunto deles.
+std::set<Id> collectParticipantIds(const MarketState& state) {
+    std::set<Id> ids;
+    for (const Portfolio& portfolio : state.portfolios) {
+        if (portfolio.id() >= state.nextParticipantId || !ids.insert(portfolio.id()).second) {
+            throw std::invalid_argument("participante " + std::to_string(portfolio.id()) +
+                                        ": ID repetido ou fora do contador");
+        }
+    }
+    return ids;
+}
+
+void checkOpenOrders(const MarketState& state, const std::set<Id>& participantIds) {
+    for (const std::vector<Order>* side : {&state.book.bids(), &state.book.asks()}) {
+        for (const Order& order : *side) {
+            const std::string label = "ordem " + std::to_string(order.id);
+            if (order.id >= state.nextOrderId) {
+                throw std::invalid_argument(label + ": ID fora do contador");
+            }
+            if (participantIds.count(order.participantId) == 0) {
+                throw std::invalid_argument(label + ": participante inexistente");
+            }
+            if (!state.asset.isOnTick(order.priceMinor)) {
+                throw std::invalid_argument(label + ": preço fora do incremento mínimo");
+            }
+            if (order.priceMinor > kMaxMoney || order.originalQty > kMaxQuantity) {
+                throw std::invalid_argument(label + ": preço ou quantidade acima do limite");
+            }
+        }
+    }
+    if (state.book.bestBid() && state.book.bestAsk() &&
+        *state.book.bestBid() >= *state.book.bestAsk()) {
+        throw std::invalid_argument("livro cruzado: melhor compra não é menor que a melhor venda");
+    }
+}
+
+// Invariante central: o reservado em cada carteira é exatamente o que as
+// ordens abertas daquele participante prendem.
+void checkReservations(const MarketState& state) {
+    for (const Portfolio& portfolio : state.portfolios) {
+        const Holdings& holdings = portfolio.holdings();
+        if (holdings.cashReserved != state.book.reservedCashOf(portfolio.id()) ||
+            holdings.sharesReserved != state.book.reservedSharesOf(portfolio.id())) {
+            throw std::invalid_argument("participante " + std::to_string(portfolio.id()) +
+                                        ": reservas não batem com as ordens abertas");
+        }
+    }
+}
+
+void checkTrade(const MarketState& state, const std::set<Id>& participantIds, const Trade& trade,
+                const Trade* previous) {
+    const std::string label = "negócio " + std::to_string(trade.id);
+    if (trade.id <= 0 || trade.id >= state.nextTradeId) {
+        throw std::invalid_argument(label + ": ID fora do contador");
+    }
+    if (previous != nullptr && trade.id <= previous->id) {
+        throw std::invalid_argument(label + ": IDs dos negócios devem ser estritamente crescentes");
+    }
+    if (trade.qty <= 0 || trade.qty > kMaxQuantity || !state.asset.isOnTick(trade.priceMinor) ||
+        trade.priceMinor > kMaxMoney) {
+        throw std::invalid_argument(label + ": quantidade ou preço inválidos");
+    }
+    if (trade.aggressorSide != Side::Buy && trade.aggressorSide != Side::Sell) {
+        throw std::invalid_argument(label + ": lado agressor inválido");
+    }
+    if (trade.round < 0 || trade.round > state.round) {
+        throw std::invalid_argument(label + ": rodada inválida");
+    }
+    if (previous != nullptr && trade.round < previous->round) {
+        throw std::invalid_argument(label + ": rodadas dos negócios não podem diminuir");
+    }
+    if (participantIds.count(trade.buyerId) == 0 || participantIds.count(trade.sellerId) == 0 ||
+        trade.buyerId == trade.sellerId) {
+        throw std::invalid_argument(label + ": participantes inválidos");
+    }
+    if (trade.buyOrderId <= 0 || trade.sellOrderId <= 0 ||
+        trade.buyOrderId >= state.nextOrderId || trade.sellOrderId >= state.nextOrderId) {
+        throw std::invalid_argument(label + ": ordens fora do contador");
+    }
+    if (trade.buyOrderId == trade.sellOrderId) {
+        throw std::invalid_argument(label + ": ordem de compra e de venda não podem ser a mesma");
+    }
+}
+
+void checkTrades(const MarketState& state, const std::set<Id>& participantIds) {
+    const Trade* previous = nullptr;
+    for (const Trade& trade : state.trades) {
+        checkTrade(state, participantIds, trade, previous);
+        previous = &trade;
+    }
+}
+
+void checkLastPrice(const MarketState& state) {
+    if (state.trades.empty() != !state.lastPriceMinor.has_value()) {
+        throw std::invalid_argument("último preço inconsistente com o histórico de negócios");
+    }
+    if (state.lastPriceMinor && *state.lastPriceMinor != state.trades.back().priceMinor) {
+        throw std::invalid_argument("último preço difere do último negócio");
+    }
+}
+
+}  // namespace
 
 void MarketState::validate() const {
     asset.validate();
-
-    if (counters.round < 0 || counters.nextParticipantId < 1 || counters.nextOrderId < 1 ||
-        counters.nextTradeId < 1 || counters.lastRoundsSeed < 0 ||
-        counters.lastRoundsSeed > kMaxSeed) {
-        throw ValidationError("contadores inválidos");
-    }
-
-    std::set<Id> participantIds;
-    for (const Portfolio& portfolio : portfolios) {
-        if (portfolio.id() >= counters.nextParticipantId ||
-            !participantIds.insert(portfolio.id()).second) {
-            throw ValidationError("participante " + std::to_string(portfolio.id()) +
-                                  ": ID repetido ou fora do contador");
-        }
-    }
-
-    for (const std::vector<Order>* side : {&book.bids(), &book.asks()}) {
-        for (const Order& order : *side) {
-            const std::string label = "ordem " + std::to_string(order.id);
-            if (order.id >= counters.nextOrderId) {
-                throw ValidationError(label + ": ID fora do contador");
-            }
-            if (participantIds.count(order.participantId) == 0) {
-                throw ValidationError(label + ": participante inexistente");
-            }
-            if (!asset.isOnTick(order.priceMinor)) {
-                throw ValidationError(label + ": preço fora do incremento mínimo");
-            }
-            if (order.priceMinor > kMaxMoney || order.originalQty > kMaxQuantity) {
-                throw ValidationError(label + ": preço ou quantidade acima do limite");
-            }
-        }
-    }
-
-    if (book.bestBid() && book.bestAsk() && *book.bestBid() >= *book.bestAsk()) {
-        throw ValidationError("livro cruzado: melhor compra não é menor que a melhor venda");
-    }
-
-    // Invariante central: o reservado em cada carteira é exatamente o que as
-    // ordens abertas daquele participante prendem.
-    for (const Portfolio& portfolio : portfolios) {
-        const Holdings& holdings = portfolio.holdings();
-        if (holdings.cashReserved != book.reservedCashOf(portfolio.id()) ||
-            holdings.sharesReserved != book.reservedSharesOf(portfolio.id())) {
-            throw ValidationError("participante " + std::to_string(portfolio.id()) +
-                                  ": reservas não batem com as ordens abertas");
-        }
-    }
-
-    const Trade* previous = nullptr;
-    for (const Trade& trade : trades) {
-        const std::string label = "negócio " + std::to_string(trade.id);
-        if (trade.id <= 0 || trade.id >= counters.nextTradeId) {
-            throw ValidationError(label + ": ID fora do contador");
-        }
-        if (previous != nullptr && trade.id <= previous->id) {
-            throw ValidationError(label + ": IDs dos negócios devem ser estritamente crescentes");
-        }
-        if (trade.qty <= 0 || trade.qty > kMaxQuantity || !asset.isOnTick(trade.priceMinor) ||
-            trade.priceMinor > kMaxMoney) {
-            throw ValidationError(label + ": quantidade ou preço inválidos");
-        }
-        if (trade.aggressorSide != Side::Buy && trade.aggressorSide != Side::Sell) {
-            throw ValidationError(label + ": lado agressor inválido");
-        }
-        if (trade.round < 0 || trade.round > counters.round) {
-            throw ValidationError(label + ": rodada inválida");
-        }
-        if (previous != nullptr && trade.round < previous->round) {
-            throw ValidationError(label + ": rodadas dos negócios não podem diminuir");
-        }
-        if (participantIds.count(trade.buyerId) == 0 || participantIds.count(trade.sellerId) == 0 ||
-            trade.buyerId == trade.sellerId) {
-            throw ValidationError(label + ": participantes inválidos");
-        }
-        if (trade.buyOrderId <= 0 || trade.sellOrderId <= 0 ||
-            trade.buyOrderId >= counters.nextOrderId || trade.sellOrderId >= counters.nextOrderId) {
-            throw ValidationError(label + ": ordens fora do contador");
-        }
-        if (trade.buyOrderId == trade.sellOrderId) {
-            throw ValidationError(label + ": ordem de compra e de venda não podem ser a mesma");
-        }
-        previous = &trade;
-    }
-
+    checkCounters(*this);
+    const std::set<Id> participantIds = collectParticipantIds(*this);
+    checkOpenOrders(*this, participantIds);
+    checkReservations(*this);
+    checkTrades(*this, participantIds);
     // Falha cedo se o patrimônio de alguma carteira estourar int64.
     for (const Portfolio& portfolio : portfolios) {
         portfolio.equityAt(markPrice());
     }
-
-    if (trades.empty() != !lastPriceMinor.has_value()) {
-        throw ValidationError("último preço inconsistente com o histórico de negócios");
-    }
-    if (lastPriceMinor && *lastPriceMinor != trades.back().priceMinor) {
-        throw ValidationError("último preço difere do último negócio");
-    }
+    checkLastPrice(*this);
 }
-
-}  // namespace market
