@@ -18,7 +18,6 @@ std::optional<std::int64_t> readOptionalInt(const std::string& prompt, std::int6
 Money readMoney(const std::string& prompt, Money min, Money max);
 Side readSide(const std::string& prompt);
 AgentStyle readStyle(const std::string& prompt);
-bool readYesNo(const std::string& prompt);
 std::string readNonEmpty(const std::string& prompt, std::size_t maxLength);
 // Linha vazia devolve fallback.
 std::string readWithDefault(const std::string& prompt, const std::string& fallback);

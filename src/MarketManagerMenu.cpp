@@ -93,15 +93,11 @@ void MarketManager::registerParticipant() {
         const AgentStyle style = readStyle("Estilo (1 conservador, 2 moderado, 3 agressivo): ");
         const Seed seed = readInt("Semente: ", 0, kMaxSeed);
         ProfileOverrides overrides;
-        if (readYesNo("Ajustar parâmetros manualmente? (s/n): ")) {
-            std::cout << "  (deixe vazio para manter o valor sorteado)\n";
-            overrides.buyBiasBps = readOptionalInt("  buy_bias_bps (0-10000): ", 0, 10000);
-            overrides.maxLot = readOptionalInt("  max_lot (1-100): ", 1, 100);
-            overrides.intervalRounds =
-                readOptionalInt("  interval_rounds (1-100): ", 1, 100);
-            overrides.priceMarginBps =
-                readOptionalInt("  price_margin_bps (0-1000): ", 0, 1000);
-        }
+        std::cout << "  (deixe vazio para manter o valor sorteado)\n";
+        overrides.buyBiasBps = readOptionalInt("  buy_bias_bps (0-10000): ", 0, 10000);
+        overrides.maxLot = readOptionalInt("  max_lot (1-100): ", 1, 100);
+        overrides.intervalRounds = readOptionalInt("  interval_rounds (1-100): ", 1, 100);
+        overrides.priceMarginBps = readOptionalInt("  price_margin_bps (0-1000): ", 0, 1000);
         profile = bridge_.generateProfile(style, overrides, seed);  // BridgeError aborta o cadastro
     }
     const Id id = registerParticipant(name, cash, shares, profile);

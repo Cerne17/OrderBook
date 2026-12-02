@@ -121,19 +121,6 @@ AgentStyle readStyle(const std::string& prompt) {
     }
 }
 
-bool readYesNo(const std::string& prompt) {
-    while (true) {
-        const std::string answer = toLower(readLine(prompt));
-        if (answer == "s" || answer == "sim") {
-            return true;
-        }
-        if (answer == "n" || answer == "nao" || answer == "não") {
-            return false;
-        }
-        complain("responda s ou n");
-    }
-}
-
 std::string readNonEmpty(const std::string& prompt, std::size_t maxLength) {
     while (true) {
         const std::string line = readLine(prompt);
