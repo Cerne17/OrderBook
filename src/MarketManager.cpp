@@ -4,27 +4,14 @@
 #include <stdexcept>
 #include <utility>
 
-#include "StateFile.hpp"
-
 void MarketManager::setAsset(const AssetConfig& asset) {
     asset.validate();
     state_ = MarketState();
     state_.asset = asset;
 }
 
-AgentProfile MarketManager::generateProfile(AgentStyle style, const ProfileOverrides& overrides,
-                                            Seed seed) {
-    if (seed < 0 || seed > kMaxSeed) {
-        throw std::invalid_argument("semente fora da faixa");
-    }
-    return bridge_.generateProfile(style, overrides, seed);
-}
-
 Id MarketManager::registerParticipant(const std::string& name, Money cash, Quantity shares,
                                       const std::optional<AgentProfile>& profile) {
-    if (cash < 0 || cash > kMaxMoney || shares < 0 || shares > kMaxQuantity) {
-        throw std::invalid_argument("caixa ou ações iniciais fora dos limites");
-    }
     const Id id = state_.nextParticipantId;
     const Money initialEquity = checkedAdd(cash, checkedMul(state_.markPrice(), shares));
     // Constrói primeiro (valida) e só então altera o estado.
@@ -97,9 +84,6 @@ Order MarketManager::cancelOwnOrder(Id participantId, Id orderId) {
 }
 
 RoundSummary MarketManager::runRound(Seed seed) {
-    if (seed < 0 || seed > kMaxSeed) {
-        throw std::invalid_argument("semente fora da faixa");
-    }
     RoundSummary summary;
     summary.round = state_.round + 1;
     const SuggestionBatch batch = bridge_.suggestOrders(state_, summary.round, seed);
@@ -124,16 +108,4 @@ RoundSummary MarketManager::runRound(Seed seed) {
         }
     }
     return summary;
-}
-
-Report MarketManager::report() {
-    return bridge_.computeReport(state_);
-}
-
-void MarketManager::saveToFile(const std::string& path) const {
-    saveState(state_, path);
-}
-
-void MarketManager::loadFromFile(const std::string& path) {
-    state_ = loadState(path);
 }

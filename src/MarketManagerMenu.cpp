@@ -6,6 +6,7 @@
 #include "ConsoleInput.hpp"
 #include "Errors.hpp"
 #include "MarketManager.hpp"
+#include "StateFile.hpp"
 
 namespace {
 
@@ -102,7 +103,7 @@ void MarketManager::registerParticipant() {
             overrides.priceMarginBps =
                 readOptionalInt(in_, out_, "  price_margin_bps (0-1000): ", 0, 1000);
         }
-        profile = generateProfile(style, overrides, seed);  // BridgeError aborta o cadastro
+        profile = bridge_.generateProfile(style, overrides, seed);  // BridgeError aborta o cadastro
     }
     const Id id = registerParticipant(name, cash, shares, profile);
     out_ << "Participante cadastrado com ID " << id << ".\n";
@@ -200,7 +201,7 @@ void MarketManager::runRounds() {
 
 // [7]
 void MarketManager::showReport() {
-    const Report result = report();
+    const Report result = bridge_.computeReport(state_);
     out_ << "\nResultado da sessão\n"
          << "Volume: " << result.volume << " ações | VWAP: " << optionalMoney(result.vwapMinor)
          << " | Preço de avaliação: " << formatMoney(state_.markPrice()) << '\n'
@@ -221,7 +222,7 @@ void MarketManager::showReport() {
 void MarketManager::loadStateFromMenu() {
     const std::string path =
         readWithDefault(in_, out_, "Arquivo [" + kDefaultStatePath + "]: ", kDefaultStatePath);
-    loadFromFile(path);  // falha aqui não toca no estado atual
+    state_ = loadState(path);  // falha aqui não toca no estado atual
     out_ << "Estado carregado: " << state_.asset.ticker << ", rodada " << state_.round << ", "
          << state_.portfolios.size() << " participantes, "
          << state_.book.bids().size() + state_.book.asks().size() << " ordens abertas, "
@@ -232,7 +233,7 @@ void MarketManager::loadStateFromMenu() {
 void MarketManager::saveAndExit() {
     const std::string path =
         readWithDefault(in_, out_, "Arquivo [" + kDefaultStatePath + "]: ", kDefaultStatePath);
-    saveToFile(path);  // falha lança e o menu continua
+    saveState(state_, path);  // falha lança e o menu continua
     out_ << "Estado salvo em " << path << ". Até mais!\n";
     running_ = false;
 }

@@ -66,8 +66,6 @@ public:
 
     // Começa um mercado novo com o ativo dado. Lança std::invalid_argument.
     void setAsset(const AssetConfig& asset);
-    // Gera um perfil pelo Python e o valida. Lança std::invalid_argument ou BridgeError.
-    AgentProfile generateProfile(AgentStyle style, const ProfileOverrides& overrides, Seed seed);
     // Cadastra um participante (manual se `profile` for nullopt) e devolve seu ID. O patrimônio
     // inicial é caixa + ações x preço atual. Nada muda no estado se lançar.
     Id registerParticipant(const std::string& name, Money cash, Quantity shares,
@@ -80,12 +78,6 @@ public:
     Order cancelOwnOrder(Id participantId, Id orderId);
     // Executa uma rodada: pede ordens aos agentes (Python) e as processa em sequência. Falha
     // global da ponte não avança a rodada e lança BridgeError; sugestões malformadas ou
-    // rejeitadas entram em `rejections`. Lança std::invalid_argument se a semente for inválida.
+    // rejeitadas entram em `rejections`.
     RoundSummary runRound(Seed seed);
-    // Relatório de todos os participantes ao preço de mercado atual (via Python).
-    Report report();
-
-    // Persistência em TXT (ver StateFile.hpp). Carregar só substitui o estado se o arquivo for válido.
-    void saveToFile(const std::string& path) const;
-    void loadFromFile(const std::string& path);
 };
