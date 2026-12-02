@@ -43,16 +43,6 @@ Trade OrderBook::makeTrade(const Order& incoming, const Order& resting, Quantity
 }
 
 MatchResult OrderBook::submit(Order incoming, std::int64_t round, Id& nextTradeId) {
-    if (incoming.originalQty <= 0 || incoming.remainingQty != incoming.originalQty) {
-        throw std::invalid_argument("ordem nova deve ter quantidade positiva e sem execuções");
-    }
-    if (incoming.priceMinor <= 0) {
-        throw std::invalid_argument("preço da ordem deve ser positivo");
-    }
-    if (contains(incoming.id)) {
-        throw std::invalid_argument("ordem " + std::to_string(incoming.id) + " já está no livro");
-    }
-
     incoming.sequence = nextSequence_++;
     std::vector<Order>& opposite = oppositeOf(incoming.side);
     MatchResult result;
@@ -93,27 +83,15 @@ Order OrderBook::cancel(Id orderId) {
     throw std::out_of_range("ordem aberta " + std::to_string(orderId) + " não encontrada");
 }
 
-const Order* OrderBook::findOrder(Id orderId) const {
+const Order& OrderBook::find(Id orderId) const {
     for (const std::vector<Order>* book : {&bids_, &asks_}) {
         for (const Order& order : *book) {
             if (order.id == orderId) {
-                return &order;
+                return order;
             }
         }
     }
-    return nullptr;
-}
-
-bool OrderBook::contains(Id orderId) const {
-    return findOrder(orderId) != nullptr;
-}
-
-const Order& OrderBook::find(Id orderId) const {
-    const Order* order = findOrder(orderId);
-    if (order == nullptr) {
-        throw std::out_of_range("ordem aberta " + std::to_string(orderId) + " não encontrada");
-    }
-    return *order;
+    throw std::out_of_range("ordem aberta " + std::to_string(orderId) + " não encontrada");
 }
 
 std::optional<Money> OrderBook::bestBid() const {

@@ -42,8 +42,6 @@ private:
     static Trade makeTrade(const Order& incoming, const Order& resting, Quantity qty,
                            std::int64_t round, Id tradeId);
     void requireConsistent() const;
-    // Procura a ordem aberta nos dois lados; nullptr se não existir.
-    const Order* findOrder(Id orderId) const;
 
 public:
     OrderBook() = default;
@@ -53,7 +51,6 @@ public:
     MatchResult submit(Order incoming, std::int64_t round, Id& nextTradeId);
     // Remove a ordem e devolve como estava. Lança std::out_of_range.
     Order cancel(Id orderId);
-    bool contains(Id orderId) const;
     // Lança std::out_of_range.
     const Order& find(Id orderId) const;
 
