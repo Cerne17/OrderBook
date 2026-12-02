@@ -4,7 +4,6 @@
 #include <cctype>
 #include <set>
 #include <stdexcept>
-#include <utility>
 
 void AssetConfig::validate() const {
     if (ticker.empty() || ticker.size() > 12 ||
@@ -24,11 +23,7 @@ void AssetConfig::validate() const {
 }
 
 Portfolio& MarketState::requirePortfolio(Id id) {
-    return const_cast<Portfolio&>(std::as_const(*this).requirePortfolio(id));
-}
-
-const Portfolio& MarketState::requirePortfolio(Id id) const {
-    for (const Portfolio& portfolio : portfolios) {
+    for (Portfolio& portfolio : portfolios) {
         if (portfolio.id() == id) {
             return portfolio;
         }
