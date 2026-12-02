@@ -184,11 +184,11 @@ void MarketManager::runRounds() {
                  << "Rodadas concluídas antes da falha foram mantidas.\n";
             break;
         }
-        trades += static_cast<std::int64_t>(summary.trades.size());
+        trades += summary.tradeCount;
         rejections += static_cast<std::int64_t>(summary.rejections.size());
-        if (!summary.trades.empty() || !summary.rejections.empty()) {
+        if (summary.tradeCount > 0 || !summary.rejections.empty()) {
             out_ << "Rodada " << summary.round << ": " << summary.suggested << " sugeridas, "
-                 << summary.accepted << " aceitas, " << summary.trades.size() << " negócios\n";
+                 << summary.accepted << " aceitas, " << summary.tradeCount << " negócios\n";
             for (const std::string& reason : summary.rejections) {
                 out_ << "  rejeitada - " << reason << '\n';
             }

@@ -123,16 +123,10 @@ RoundSummary MarketManager::runRound(Seed seed) {
     if (seed < 0 || seed > kMaxSeed) {
         throw std::invalid_argument("semente fora da faixa");
     }
-    ++state_.round;
     RoundSummary summary;
-    summary.round = state_.round;
-    SuggestionBatch batch;
-    try {
-        batch = bridge_.suggestOrders(state_, state_.round, seed);
-    } catch (...) {
-        --state_.round;  // falha global: a rodada não aconteceu
-        throw;
-    }
+    summary.round = state_.round + 1;
+    const SuggestionBatch batch = bridge_.suggestOrders(state_, summary.round, seed);
+    state_.round = summary.round;  // confirma a rodada após o retorno global válido
     state_.lastRoundsSeed = seed;
     summary.suggested = static_cast<std::int64_t>(batch.orders.size() + batch.malformed.size());
     summary.rejections = batch.malformed;
@@ -152,7 +146,7 @@ RoundSummary MarketManager::runRound(Seed seed) {
             continue;
         }
         ++summary.accepted;
-        summary.trades.insert(summary.trades.end(), outcome.trades.begin(), outcome.trades.end());
+        summary.tradeCount += static_cast<std::int64_t>(outcome.trades.size());
     }
     return summary;
 }

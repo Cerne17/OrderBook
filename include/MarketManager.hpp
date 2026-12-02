@@ -25,7 +25,7 @@ struct RoundSummary {
     std::int64_t round = 0;
     std::int64_t suggested = 0;
     std::int64_t accepted = 0;
-    std::vector<Trade> trades;
+    std::int64_t tradeCount = 0;
     std::vector<std::string> rejections;
 };
 
@@ -90,7 +90,7 @@ public:
     // se o participante ou a ordem não existirem e std::invalid_argument se a ordem for de outro.
     Order cancelOwnOrder(Id participantId, Id orderId);
     // Executa uma rodada: pede ordens aos agentes (Python) e as processa em sequência. Falha
-    // global da ponte desfaz a rodada e relança BridgeError; sugestões malformadas ou
+    // global da ponte não avança a rodada e lança BridgeError; sugestões malformadas ou
     // rejeitadas entram em `rejections`. Lança std::invalid_argument se a semente for inválida.
     RoundSummary runRound(Seed seed);
     // Relatório de todos os participantes ao preço de mercado atual (via Python).
