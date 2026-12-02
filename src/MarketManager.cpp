@@ -17,9 +17,7 @@ AgentProfile MarketManager::generateProfile(AgentStyle style, const ProfileOverr
     if (seed < 0 || seed > kMaxSeed) {
         throw std::invalid_argument("semente fora da faixa");
     }
-    AgentProfile profile = bridge_.generateProfile(style, overrides, seed);
-    profile.validate();
-    return profile;
+    return bridge_.generateProfile(style, overrides, seed);
 }
 
 Id MarketManager::registerParticipant(const std::string& name, Money cash, Quantity shares,
@@ -155,15 +153,10 @@ Report MarketManager::report() {
     return bridge_.computeReport(state_);
 }
 
-void MarketManager::replaceState(MarketState state) {
-    state.validate();
-    state_ = std::move(state);
-}
-
 void MarketManager::saveToFile(const std::string& path) const {
     saveState(state_, path);
 }
 
 void MarketManager::loadFromFile(const std::string& path) {
-    replaceState(loadState(path));
+    state_ = loadState(path);
 }

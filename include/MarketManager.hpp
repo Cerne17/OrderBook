@@ -96,8 +96,6 @@ public:
     // Relatório de todos os participantes ao preço de mercado atual (via Python).
     Report report();
 
-    // Substitui o estado depois de validá-lo. Lança std::invalid_argument.
-    void replaceState(MarketState state);
     // Persistência em TXT (ver StateFile.hpp). Carregar só substitui o estado se o arquivo for válido.
     void saveToFile(const std::string& path) const;
     void loadFromFile(const std::string& path);
