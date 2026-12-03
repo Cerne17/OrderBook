@@ -1,3 +1,9 @@
+/*
+Gravação e leitura do estado do mercado em arquivo TXT.
+
+Declara saveState e loadState e documenta o formato do arquivo.
+*/
+
 #pragma once
 
 #include <string>
@@ -21,9 +27,9 @@
 
 // Grava em "<path>.tmp" e renomeia sobre o destino (troca atômica).
 // Lança std::runtime_error se a gravação ou a troca falhar; o destino anterior fica intacto.
-void saveState(const MarketState& state, const std::string& path);
+void saveState(const MarketState &state, const std::string &path);
 
 // Lê o arquivo para um MarketState novo e o valida antes de devolvê-lo; a sessão só deve
 // ser substituída com o resultado. Lança std::runtime_error se não abrir o arquivo e
 // std::invalid_argument ou std::overflow_error se o conteúdo for malformado ou inconsistente.
-MarketState loadState(const std::string& path);
+MarketState loadState(const std::string &path);

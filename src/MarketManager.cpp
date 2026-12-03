@@ -1,17 +1,25 @@
-// Núcleo do MarketManager: regras de negócio, sem leitura nem impressão.
+/*
+Núcleo do MarketManager: regras de negócio, sem leitura nem impressão.
+
+Cadastra participantes, processa e cancela ordens, liquida os negócios nas carteiras e
+executa as rodadas com as ordens sugeridas pelos agentes.
+*/
+
 #include "MarketManager.hpp"
 
 #include <stdexcept>
 #include <utility>
 
-void MarketManager::setAsset(const AssetConfig& asset) {
+void MarketManager::setAsset(const AssetConfig &asset)
+{
     asset.validate();
     state_ = MarketState();
     state_.asset = asset;
 }
 
-Id MarketManager::registerParticipant(const std::string& name, Money cash, Quantity shares,
-                                      const std::optional<AgentProfile>& profile) {
+Id MarketManager::registerParticipant(const std::string &name, Money cash, Quantity shares,
+                                      const std::optional<AgentProfile> &profile)
+{
     const Id id = state_.nextParticipantId;
     const Money initialEquity = checkedAdd(cash, checkedMul(state_.markPrice(), shares));
     // Constrói primeiro (valida) e só então altera o estado.
@@ -22,15 +30,20 @@ Id MarketManager::registerParticipant(const std::string& name, Money cash, Quant
 }
 
 MatchResult MarketManager::processOrder(Id participantId, Side side, Quantity qty,
-                                        Money limitPrice) {
-    if (!state_.asset.isOnTick(limitPrice)) {
+                                        Money limitPrice)
+{
+    if (!state_.asset.isOnTick(limitPrice))
+    {
         throw std::invalid_argument("preço deve ser positivo e múltiplo de " +
                                     formatMoney(state_.asset.tickSizeMinor));
     }
-    Portfolio& owner = state_.requirePortfolio(participantId);
-    if (side == Side::Buy) {
+    Portfolio &owner = state_.requirePortfolio(participantId);
+    if (side == Side::Buy)
+    {
         owner.reserveCash(checkedMul(limitPrice, qty));
-    } else {
+    }
+    else
+    {
         owner.reserveShares(qty);
     }
 
@@ -38,17 +51,20 @@ MatchResult MarketManager::processOrder(Id participantId, Side side, Quantity qt
     MatchResult result = state_.book.submit(order, state_.round, state_.nextTradeId);
     result.orderId = order.id;
     settleTrades(order, result);
-    if (result.selfTradeCancelledQty > 0) {
+    if (result.selfTradeCancelledQty > 0)
+    {
         releaseReservation(owner, side, result.selfTradeCancelledQty, limitPrice);
     }
     state_.trades.insert(state_.trades.end(), result.trades.begin(), result.trades.end());
     return result;
 }
 
-void MarketManager::settleTrades(const Order& incoming, const MatchResult& result) {
-    for (const Trade& trade : result.trades) {
-        Portfolio& buyer = state_.requirePortfolio(trade.buyerId);
-        Portfolio& seller = state_.requirePortfolio(trade.sellerId);
+void MarketManager::settleTrades(const Order &incoming, const MatchResult &result)
+{
+    for (const Trade &trade : result.trades)
+    {
+        Portfolio &buyer = state_.requirePortfolio(trade.buyerId);
+        Portfolio &seller = state_.requirePortfolio(trade.sellerId);
         // Compra entrante reservou pelo próprio limite; compra que estava no livro reservou
         // pelo preço dela, que é o preço do negócio.
         const Money buyerLimit =
@@ -58,19 +74,25 @@ void MarketManager::settleTrades(const Order& incoming, const MatchResult& resul
     }
 }
 
-void MarketManager::releaseReservation(Portfolio& owner, Side side, Quantity qty,
-                                       Money limitPrice) {
-    if (side == Side::Buy) {
+void MarketManager::releaseReservation(Portfolio &owner, Side side, Quantity qty,
+                                       Money limitPrice)
+{
+    if (side == Side::Buy)
+    {
         owner.releaseCash(checkedMul(limitPrice, qty));
-    } else {
+    }
+    else
+    {
         owner.releaseShares(qty);
     }
 }
 
-Order MarketManager::cancelOwnOrder(Id participantId, Id orderId) {
-    Portfolio& owner = state_.requirePortfolio(participantId);
-    const Order& open = state_.book.find(orderId);
-    if (open.participantId != participantId) {
+Order MarketManager::cancelOwnOrder(Id participantId, Id orderId)
+{
+    Portfolio &owner = state_.requirePortfolio(participantId);
+    const Order &open = state_.book.find(orderId);
+    if (open.participantId != participantId)
+    {
         throw std::invalid_argument("a ordem " + std::to_string(orderId) +
                                     " não pertence ao participante " +
                                     std::to_string(participantId));
@@ -80,27 +102,33 @@ Order MarketManager::cancelOwnOrder(Id participantId, Id orderId) {
     return removed;
 }
 
-RoundSummary MarketManager::runRound(Seed seed) {
+RoundSummary MarketManager::runRound(Seed seed)
+{
     RoundSummary summary;
     summary.round = state_.round + 1;
     const SuggestionBatch batch = bridge_.suggestOrders(state_, summary.round, seed);
-    state_.round = summary.round;  // confirma a rodada após o retorno global válido
+    state_.round = summary.round; // confirma a rodada após o retorno global válido
     state_.lastRoundsSeed = seed;
     summary.suggested = static_cast<std::int64_t>(batch.orders.size() + batch.malformed.size());
     summary.rejections = batch.malformed;
 
     // Cada sugestão é avaliada com os saldos já atualizados pelas anteriores.
-    for (const SuggestedOrder& suggestion : batch.orders) {
+    for (const SuggestedOrder &suggestion : batch.orders)
+    {
         const std::string who = "agente " + std::to_string(suggestion.agentId);
-        try {
-            if (!state_.requirePortfolio(suggestion.agentId).isAgent()) {
+        try
+        {
+            if (!state_.requirePortfolio(suggestion.agentId).isAgent())
+            {
                 throw std::invalid_argument("não é um agente cadastrado");
             }
             const MatchResult result = processOrder(suggestion.agentId, suggestion.side,
                                                     suggestion.qty, suggestion.priceMinor);
             ++summary.accepted;
             summary.tradeCount += static_cast<std::int64_t>(result.trades.size());
-        } catch (const std::exception& error) {
+        }
+        catch (const std::exception &error)
+        {
             summary.rejections.push_back(who + ": " + error.what());
         }
     }

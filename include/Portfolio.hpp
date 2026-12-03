@@ -1,3 +1,10 @@
+/*
+Carteira de um participante, manual ou agente.
+
+Separa o saldo livre do reservado em ordens abertas, tanto em caixa quanto em ações, e
+oferece as operações de reserva, liberação e liquidação.
+*/
+
 #pragma once
 
 #include <optional>
@@ -7,7 +14,8 @@
 #include "Types.hpp"
 
 // Saldos de um participante. "Reservado" é o que está preso em ordens abertas.
-struct Holdings {
+struct Holdings
+{
     Money cashFree = 0;
     Money cashReserved = 0;
     Quantity sharesFree = 0;
@@ -16,7 +24,8 @@ struct Holdings {
 
 // Carteira e dados cadastrais de um participante (manual ou agente).
 // Agente tem perfil; participante manual não.
-class Portfolio {
+class Portfolio
+{
 private:
     Id id_;
     std::string name_;
@@ -24,7 +33,7 @@ private:
     Money initialEquity_;
     std::optional<AgentProfile> profile_;
 
-    static void requirePositive(std::int64_t value, const std::string& what);
+    static void requirePositive(std::int64_t value, const std::string &what);
 
 public:
     // Cadastro novo: reservas zeradas. Carga do TXT: reservas vindas do arquivo.
@@ -32,10 +41,10 @@ public:
               std::optional<AgentProfile> profile);
 
     Id id() const { return id_; }
-    const std::string& name() const { return name_; }
+    const std::string &name() const { return name_; }
     bool isAgent() const { return profile_.has_value(); }
-    const AgentProfile& profile() const;
-    const Holdings& holdings() const { return holdings_; }
+    const AgentProfile &profile() const;
+    const Holdings &holdings() const { return holdings_; }
     Money cashTotal() const { return holdings_.cashFree + holdings_.cashReserved; }
     Quantity sharesTotal() const { return holdings_.sharesFree + holdings_.sharesReserved; }
     Money initialEquity() const { return initialEquity_; }
@@ -54,4 +63,3 @@ public:
     // Consome as ações reservadas e credita qty x preço no caixa livre.
     void settleSell(Quantity qty, Money tradePrice);
 };
-

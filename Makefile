@@ -5,7 +5,6 @@
 # Alvos principais:
 # - make
 # - make run
-# - make dist
 # - make clean
 #
 # Dependências (Debian/Ubuntu):
@@ -22,9 +21,6 @@ SRC_DIR := src
 INCLUDE_DIR := include
 PYTHON_DIR := python
 BUILD_DIR := build
-
-DIST_NAME := EEL670_TrabalhoFinal_Joao_Miguel
-DIST_FILES := Makefile README.md $(INCLUDE_DIR) $(SRC_DIR) $(PYTHON_DIR) data
 
 # ------------------------------------------------------------
 # Python embarcado (pybind11/embed.h)
@@ -47,9 +43,8 @@ CPPFLAGS := -I$(INCLUDE_DIR) $(PYBIND11_INCLUDES) -DAGENTS_PY_DIR=\"$(AGENTS_PY_
  
 # -fvisibility=hidden evita os avisos do GCC sobre classes que guardam
 # py::object como membro ("declared with greater visibility...").
-# -MMD -MP geram dependencias de headers automaticamente (arquivos .d).
 CXXFLAGS ?= -O2
-CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic -fvisibility=hidden -MMD -MP
+CXXFLAGS += -std=c++17 -Wall -Wextra -Wpedantic -fvisibility=hidden
  
 LDLIBS := $(PYTHON_LDLIBS)
  
@@ -58,16 +53,16 @@ LDLIBS := $(PYTHON_LDLIBS)
 # ------------------------------------------------------------
 SRCS      := $(wildcard $(SRC_DIR)/*.cpp)
 OBJS      := $(SRCS:$(SRC_DIR)/%.cpp=$(BUILD_DIR)/%.o)
-DEPS      := $(OBJS:.o=.d)
+HDRS      := $(wildcard $(INCLUDE_DIR)/*.hpp)
  
-.PHONY: all run check-deps dist clean
+.PHONY: all run check-deps clean
  
 all: $(TARGET)
  
 $(TARGET): $(OBJS)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(LDLIBS)
  
-$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp | check-deps $(BUILD_DIR)
+$(BUILD_DIR)/%.o: $(SRC_DIR)/%.cpp $(HDRS) | check-deps $(BUILD_DIR)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
  
 $(BUILD_DIR):
@@ -90,14 +85,6 @@ check-deps:
 		exit 1; \
 	fi
  
-dist: clean
-	rm -f $(DIST_NAME).zip
-	zip -r $(DIST_NAME).zip $(wildcard $(DIST_FILES)) \
-		-x '*/__pycache__/*' '*.pyc' '*.tmp'
-	@echo "Pacote gerado: $(DIST_NAME).zip"
- 
 clean:
 	rm -rf $(BUILD_DIR) $(TARGET)
 	find . -name '__pycache__' -type d -prune -exec rm -rf {} +
- 
--include $(DEPS)

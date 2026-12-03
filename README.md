@@ -96,7 +96,6 @@ sudo apt install g++ make python3-dev python3-pybind11 zip
 make          # compila e gera o executável ./simulador_mercado
 make run      # compila (se preciso) e executa
 make clean    # remove build/, o executável e caches __pycache__
-make dist     # gera EEL670_TrabalhoFinal_Joao_Miguel.zip para entrega
 ```
 
 O caminho absoluto de `python/` é gravado no binário na compilação (`AGENTS_PY_DIR`). Se a pasta do projeto for movida, recompile com `make clean && make`.
